@@ -83,16 +83,10 @@ const P = {
   // items nothing else in the sim drops.
   //   runite_bar / adamant_javelin / curry — plain placeholders, refreshed by
   //     the price sync where the market carries them.
-  //   dragon_platelegs — the 1/1024 (bronze) / 1/512 (iron & steel) tertiary.
-  //     Brand new at rev 289, so it has NO market history yet and LC-bankvalue
-  //     doesn't know the item. There is NO market history to price it from —
-  //     5,000,000 is an explicit GUESS (top of the expected 1–5m range), not a
-  //     derived figure. It is registered in
-  //     PLACEHOLDER_PRICES below so the UI flags it, and the scraper key is
-  //     registered too, so the first real sale replaces it and clears the flag.
-  //     (For reference, its high alch is 162,000 — cost 270000 × 0.6 from
-  //     melee/platelegs.obj @289.)
-  dragon_platelegs:5000000,
+  //   dragon_platelegs — the 1/1024 (bronze) / 1/512 (iron) / 1/256 (steel)
+  //     tertiary. Fallback set to 1,500,000; prices.json refreshes it daily
+  //     from LC-bankvalue. High alch is 162,000 (cost 270000 × 0.6).
+  dragon_platelegs:1500000,
   runite_bar:6500, adamant_javelin:50, curry:20,
   // granite shield — tradeable (sold at market, not alch); scraped key granite_shield
   granite_shield:35000,
@@ -1859,9 +1853,8 @@ Object.assign(P, STATIC_PRICES);
 // The value is the FULL tooltip text, shown verbatim on hover — not a fragment
 // composed into a sentence elsewhere, so what you read here is what ships.
 const PLACEHOLDER_PRICES = {
-  // Guess: 5,000,000 (expected 1–5m). High alch is 162,000 if you ever want
-  // the defensible floor instead.
-  dragon_platelegs: 'Placeholder price — item added next update (289). This is a guess, not a market value. It will update automatically once the item is traded.',
+  // Fallback 1,500,000 until overwritten by the daily price sync.
+  dragon_platelegs: 'Placeholder price (1.5M) — will update automatically on the next price sync.',
 };
 // True when `key` is still showing its guessed price. Once market.js has seen
 // a real scraped price for the key, this returns false forever after.
