@@ -110,17 +110,41 @@
   // 'defensive'. Returns the weapon-specific stance ID (some weapons lack an
   // accurate stance — a halberd trains Attack on 'controlled'); falls back to
   // the loadout's own stance.
-  function trainingStanceId(base, skill){
+  function trainingStanceId(base, skill, weaponKey){
     const ct = base.combatType;
     if (ct === 'ranged') return skill === 'defence' ? 'longrange' : (base.style || 'rapid');
     if (ct === 'magic')  return skill === 'defence' ? 'defensive' : (base.style || 'accurate');
     const want = skill === 'attack'   ? ['accurate','controlled']
               :  skill === 'strength' ? ['aggressive','controlled']
               :                         ['defensive','controlled'];
+    const wk = weaponKey || base.weapon;
+    const customCat = wk === 'custom' ? base.customStanceCat : undefined;
     let stances = [];
-    try { stances = E().weaponStances ? E().weaponStances(base.weapon) : []; } catch(e){}
+    try { stances = E().weaponStances ? E().weaponStances(wk, customCat) : []; } catch(e){}
     for (const w of want){ const hit = stances.find(s => s.style === w); if (hit) return hit.id; }
-    return base.style;
+    return stances[0]?.id || base.style;
+  }
+
+  // Resolve a stance ID (or base style intent) onto a specific candidate
+  // weapon, preserving the intended XP style (e.g. aggressive 'slash' on a
+  // scimitar maps to aggressive 'lunge' on a sword so stab uses stab acc).
+  function stanceForWeapon(base, stanceOrIntent, wk){
+    if (base.combatType !== 'melee') return stanceOrIntent || base.style;
+    if (wk === base.weapon && (!stanceOrIntent || stanceOrIntent === base.style)) return base.style;
+    const knownStyles = new Set(['accurate','aggressive','controlled','defensive']);
+    let intent = knownStyles.has(stanceOrIntent) ? stanceOrIntent : null;
+    if (!intent){
+      try {
+        intent = E().meleeStance(base.weapon, stanceOrIntent || base.style, base.customStanceCat)?.style || null;
+      } catch(e){}
+    }
+    intent = intent || 'aggressive';
+    let stances = [];
+    try { stances = E().weaponStances ? E().weaponStances(wk, wk === 'custom' ? base.customStanceCat : undefined) : []; } catch(e){}
+    const hit = stances.find(s => s.style === intent)
+      || stances.find(s => s.style === 'controlled')
+      || stances[0];
+    return hit ? hit.id : (stanceOrIntent || base.style);
   }
 
   // ---- magic spell ladder, keyed off the equipped staff's element ----------
@@ -221,9 +245,16 @@
   // (hypothetical) weapon by adding its bonus manually.
   function calcOffense(combatType, baseGear, armour, wDef){
     const t = EQ().sumBonuses({ ...baseGear, ...armour, weapon:'none', ammo:'none' });
-    if (combatType === 'ranged') return { accBonus:(t.rngAtt||0)+(wDef.accBonus||0), dmgBonus:(t.rngStr||0)+(wDef.dmgBonus||0), attackSpeed:wDef.speed };
-    if (combatType === 'magic')  return { accBonus:(t.magAtt||0)+(wDef.accBonus||0), dmgBonus:0, attackSpeed:wDef.speed };
-    return { accBonus:(t.slashAtt||0)+(wDef.accBonus||0), dmgBonus:(t.str||0)+(wDef.dmgBonus||0), attackSpeed:wDef.speed };
+    if (combatType === 'ranged') return { accBonus:(t.rngAtt||0)+(wDef.accBonus||0), accByType:null, dmgBonus:(t.rngStr||0)+(wDef.dmgBonus||0), attackSpeed:wDef.speed };
+    if (combatType === 'magic')  return { accBonus:(t.magAtt||0)+(wDef.accBonus||0), accByType:null, dmgBonus:0, attackSpeed:wDef.speed };
+    const wAcc = wDef.acc;
+    const fb = wDef.accBonus || 0;
+    const accByType = {
+      stab:  (t.stabAtt  || 0) + (wAcc && wAcc.stab  != null ? wAcc.stab  : fb),
+      slash: (t.slashAtt || 0) + (wAcc && wAcc.slash != null ? wAcc.slash : fb),
+      crush: (t.crushAtt || 0) + (wAcc && wAcc.crush != null ? wAcc.crush : fb),
+    };
+    return { accBonus:accByType.slash, accByType, dmgBonus:(t.str||0)+(wDef.dmgBonus||0), attackSpeed:wDef.speed };
   }
 
   function metricFromResult(res, metric, refs){
@@ -264,7 +295,8 @@
     // Current-gear lock (melee/ranged): keep the equipped weapon — no switching
     // between e.g. dragon longsword and dragon scimitar as stats climb.
     if (opts.lockGear){
-      const res = mk({});
+      const wStyle = combatType === 'melee' ? stanceForWeapon(base, style, base.weapon) : style;
+      const res = mk({ style: wStyle });
       return { res, weapon: base.weapon, weaponName: base.weaponName, spell: null,
         armour, metricVal: metricFromResult(res, opts.metric, opts.refs), dps: res.effDps || 0 };
     }
@@ -279,18 +311,25 @@
     if (weapons.length > 2){
       const info = weapons.map(k => { const d = weaponDef(k) || {}; let cat;
         try { cat = E().weaponCategory ? E().weaponCategory(k) : null; } catch(e){}
-        return { k, cat: cat || d.wclass || k, acc:d.accBonus||0, dmg:d.dmgBonus||0, spd:d.speed||99 }; });
+        const fb = d.accBonus || 0;
+        return { k, cat: cat || d.wclass || k,
+          stab:  d.acc?.stab  ?? fb,
+          slash: d.acc?.slash ?? fb,
+          crush: d.acc?.crush ?? fb,
+          dmg: d.dmgBonus||0, spd: d.speed||99 }; });
       const kept = info.filter(a => !info.some(b => b !== a && b.cat === a.cat &&
-        b.acc >= a.acc && b.dmg >= a.dmg && b.spd <= a.spd &&
-        (b.acc > a.acc || b.dmg > a.dmg || b.spd < a.spd))).map(x => x.k);
+        b.stab >= a.stab && b.slash >= a.slash && b.crush >= a.crush &&
+        b.dmg >= a.dmg && b.spd <= a.spd &&
+        (b.stab > a.stab || b.slash > a.slash || b.crush > a.crush || b.dmg > a.dmg || b.spd < a.spd))).map(x => x.k);
       if (kept.length) weapons = kept;
     }
     let best = null;
     for (const wk of weapons){
       const wDef = weaponDef(wk) || { name:base.weaponName, accBonus:base.accBonus, dmgBonus:base.dmgBonus, speed:base.attackSpeed };
       const off = calcOffense(combatType, base.gear || {}, armour, wDef);
+      const wStyle = combatType === 'melee' ? stanceForWeapon(base, style, wk) : style;
       const res = mk({ weapon:wk, weaponName:wDef.name,
-        accBonus:off.accBonus, dmgBonus:off.dmgBonus, attackSpeed:off.attackSpeed });
+        accBonus:off.accBonus, accByType:off.accByType, dmgBonus:off.dmgBonus, attackSpeed:off.attackSpeed, style:wStyle });
       const metricVal = metricFromResult(res, opts.metric, opts.refs);
       if (!best || metricVal > best.metricVal){
         best = { res, weapon:wk, weaponName:wDef.name, spell:null, armour, metricVal, dps:res.effDps || 0 };

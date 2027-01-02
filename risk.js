@@ -232,6 +232,9 @@ function buildModel(result, input){
   const hitChance = clamp(finiteOr(result.hitChance, 0), 0, 1);
   const monsterHp = Math.max(1, finiteOr(monster.hp, 1));
   const ttkSec = Math.max(0.001, finiteOr(result.ttkSec, 1));
+  const unkillable = !(finiteOr(result.killsPerHour, 0) > 0)
+    || !Number.isFinite(result.ttkSec)
+    || (peakMaxHit <= 0 && !(finiteOr(result.dps, 0) > 0) && !(finiteOr(result.effDps, 0) > 0));
 
   // Everything the simulator kills with that this model does not roll for —
   // specials, cannon, poison — folded into a flat damage-per-second: the rolled
@@ -249,8 +252,8 @@ function buildModel(result, input){
   // explicitly below rather than argued about.
   const avgHit = finiteOr(result.avgHit, hitChance * (peakMaxHit / 2));
   const modelledDps = avgHit / attackSpeedSec;
-  const requiredDps = monsterHp / ttkSec;
-  const continuousDps = Math.max(0, requiredDps - modelledDps);
+  const requiredDps = unkillable ? 0 : monsterHp / ttkSec;
+  const continuousDps = unkillable ? 0 : Math.max(0, requiredDps - modelledDps);
 
   // Incoming: trip.js builds hpPerKill as attacks × meleeShare × hitChance ×
   // (monMax/2), plus flat dragonfire and poison. Roll the first product and
@@ -264,11 +267,13 @@ function buildModel(result, input){
   const cap = deterministicTripCap(trip);
 
   const model = {
-    monsterHp, hitChance, peakMaxHit, attackSpeedSec, continuousDps, ttkSec,
+    unkillable,
+    monsterHp, hitChance, peakMaxHit, attackSpeedSec, continuousDps,
+    ttkSec: unkillable ? 0 : ttkSec,
     // Set by calibrateTimeScale below; 1 until then so the calibration pass
     // itself samples uncalibrated.
     timeScale: 1,
-    cycleExtraSec: Math.max(0, finiteOr(result.cycleSec, ttkSec) - ttkSec),
+    cycleExtraSec: unkillable ? 0 : Math.max(0, finiteOr(result.cycleSec, ttkSec) - ttkSec),
 
     incomingAttacks,
     // What trip.js concluded actually lands, after regeneration. Used to decide
@@ -299,7 +304,7 @@ function buildModel(result, input){
     loot: buildLootModel(result)
   };
 
-  calibrateTimeScale(model);
+  if (!unkillable) calibrateTimeScale(model);
   calibrateSlots(model, trip);
   return model;
 }
@@ -555,7 +560,7 @@ function analyze(result, input, params){
   const seed = p.seed != null ? p.seed : fingerprint(result, input, p);
   const warnings = [];
 
-  const canEnd = tripCanEnd(model);
+  const canEnd = !model.unkillable && tripCanEnd(model);
   const horizonSeconds = p.horizonMinutes * 60;
 
   const killTimes = [];
@@ -566,6 +571,14 @@ function analyze(result, input, params){
   let foodOutHits = 0;
   let unboundedTrips = 0;
 
+  if (model.unkillable){
+    horizonGp.push(0);
+    horizonKills.push(0);
+    warnings.push({
+      severity: 'warning',
+      message: 'This setup deals 0 damage to the target, so no kills can complete.'
+    });
+  } else {
   for (let trial = 0; trial < p.samples; trial++){
     // Each trial gets its own stream, decorrelated from its neighbours, so the
     // trial count can change without reshuffling everything before it.
@@ -595,6 +608,7 @@ function analyze(result, input, params){
     horizonGp.push(horizon.netGp);
     horizonKills.push(horizon.kills);
   }
+  }
 
   // Sampling error on a probability, at its widest (p = 0.5).
   const marginPoints = 2 * Math.sqrt(0.25 / p.samples) * 100;
@@ -614,7 +628,7 @@ function analyze(result, input, params){
     message: 'Dragonfire and poison enter as a flat per-kill mean, so food use varies less here '
       + 'than at the keyboard.'
   });
-  if (!canEnd) warnings.push({
+  if (!model.unkillable && !canEnd) warnings.push({
     severity: 'warning',
     message: 'Nothing bounds a trip under these settings — no food demand, no pack pressure, no '
       + 'prayer or recoil cap — so kills per trip is not reported.'
@@ -636,13 +650,15 @@ function analyze(result, input, params){
     const row = model.loot.all.find((r) => r.id === p.targetDropId);
     if (row && row.chance > 0){
       let timed = 0;
-      for (const kills of horizonKills) timed += atLeastOnce(row.chance, kills);
+      if (!model.unkillable) {
+        for (const kills of horizonKills) timed += atLeastOnce(row.chance, kills);
+      }
       targetDrop = {
         id: row.id,
         name: row.name,
         chance: row.chance,
-        byTargetKills: atLeastOnce(row.chance, p.targetKills),
-        withinHorizon: timed / p.samples,
+        byTargetKills: model.unkillable ? 0 : atLeastOnce(row.chance, p.targetKills),
+        withinHorizon: model.unkillable ? 0 : timed / p.samples,
         // Kills for an even-money shot at seeing one.
         killsForEven: row.chance > 0 ? Math.log(0.5) / Math.log1p(-row.chance) : Infinity
       };

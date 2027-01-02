@@ -830,7 +830,8 @@
         mhSpec = maxHitRanged(effDmg + sd.rngLvlBonus, dmgBonusSpec + specAmmoBonus);
       } else {
         const baseSpecMh = maxHitMelee(effDmg, dmgBonusSpec);
-        mhSpec = Math.floor((hasSalve ? Math.floor((baseSpecMh * 7) / 6) : baseSpecMh) * sd.dmgMult);
+        const specMh = Math.floor(baseSpecMh * sd.dmgMult);
+        mhSpec = hasSalve ? Math.floor((specMh * 7) / 6) : specMh;
       }
       const expPerSpec    = sd.hits * hcSpecEff * (mhSpec / 2);   // expected spec damage
       const specsPerHour  = SA_REGEN_PER_HOUR / sd.cost;
@@ -899,17 +900,17 @@
     // Overkill correction: last hit exceeds remaining HP by an average of maxHit/4.
     // TTK uses HP + overkill for timing; XP is always exactly 4×HP regardless.
     const overkillEst = mh / 4;
-    const ttk = (m.hp + overkillEst) / killDps;
+    const ttk = killDps > 0 ? (m.hp + overkillEst) / killDps : Infinity;
     // Total recoil damage reflected over one (shortened) kill — drives ring
     // charge use / supply cost in the trip model (40 charges per ring).
-    const recoilDmgPerKill = recoilDps * ttk;
+    const recoilDmgPerKill = (killDps > 0 && isFinite(ttk)) ? recoilDps * ttk : 0;
     // Per-kill overhead = time spent NOT attacking: looting, repositioning,
     // walking between spawns. Defaults scale 2–4s with how much looting/roaming
     // a kill needs (see defaultOverhead); a per-monster override (input.overheadSec)
     // wins when set. null/undefined → use the monster default.
     const overhead = (input.overheadSec != null) ? input.overheadSec : defaultOverhead(m);
     let cycle = ttk + overhead;
-    let kph = 3600 / cycle;
+    let kph = (isFinite(cycle) && cycle > 0) ? 3600 / cycle : 0;
 
     // ====================================================================
     // DWARF MULTICANNON OVERLAY
@@ -1070,7 +1071,7 @@
     //   landing casts = HP / avg-damage-per-hit (= 2·HP / maxHit)
     //   total casts   = landing casts / hitChance   (splashes give base xp too)
     let spellXpPerKill = 0;
-    if (input.combatType === 'magic' && input.spellBase){
+    if (input.combatType === 'magic' && input.spellBase && !spellBlocked && killDps > 0){
       const spell = SPELLS[input.spell];
       const baseXp = spell?.baseXp || 0;
       const avgDmgPerHit = Math.max(1, mh / 2);
@@ -1214,7 +1215,7 @@
     // alching many cheap stackables (e.g. a 75-rune stack) tanks kills/hr,
     // while alching one valuable non-stackable barely costs time.
     const alchTimePerKill = alchCastsPerKill * 3;   // 5 ticks × 0.6s
-    if (alchTimePerKill > 0){ cycle = cycle + alchTimePerKill; kph = 3600 / cycle; }
+    if (alchTimePerKill > 0){ cycle = cycle + alchTimePerKill; kph = (isFinite(cycle) && cycle > 0) ? 3600 / cycle : 0; }
 
     // Per-hour combat / HP xp — computed HERE, after the alch-time adjustment to
     // kph, so the headline effective xp/hr matches the per-skill breakdown
@@ -1238,7 +1239,7 @@
       : 0;
     const drainResistance = 2 * prayerBonus + 60;
     const prayerPtsPerSec = drainRate > 0 ? drainRate / (drainResistance * 0.6) : 0;
-    const prayerPerKill = prayerPtsPerSec * cycle;          // points drained per kill
+    const prayerPerKill = isFinite(cycle) ? prayerPtsPerSec * cycle : 0;          // points drained per kill
     const prayerLevel = input.prayer || 1;
 
     // ---- Banking-trip / inventory model -------------------------------
@@ -1333,7 +1334,7 @@
       ammoKeyUsed = (w && w.sub === 'thrown' && w.ammoKey) ? w.ammoKey : input.ammo;
       if (ammoKeyUsed && ARROWS[ammoKeyUsed]){
         // shots per kill = attacks landed over the kill time
-        const shotsPerKill = speedSec > 0 ? playerKillTime / speedSec : 0;
+        const shotsPerKill = (speedSec > 0 && isFinite(playerKillTime)) ? playerKillTime / speedSec : 0;
         const recover = !(input.trip && input.trip.recoverAmmo === false);
         const frac = recover ? AMMO_DESTROY_FRAC : 1;
         ammoUnitPrice = ammoPrice(ammoKeyUsed);
@@ -1349,7 +1350,7 @@
       runeCostPerCast = spellRuneCost(input.spell, input.weapon);
       const spObj = SPELLS[input.spell];
       if (spObj?.god && input.charge !== false) chargePerCast = chargeCostPerCast(speedSec);
-      castsPerKill = speedSec > 0 ? playerKillTime / speedSec : 0;
+      castsPerKill = (speedSec > 0 && isFinite(playerKillTime)) ? playerKillTime / speedSec : 0;
       runeCostPerKill = castsPerKill * (runeCostPerCast + chargePerCast);
     }
     const foodCostPerKill = trip
@@ -1360,7 +1361,7 @@
     // Cannonballs are a (large) per-kill supply when the cannon is running.
     const ballCostPerKill = cannon ? cannon.ballCostPerKill : 0;
     const supplyCostPerKill = foodCostPerKill + potionCostPerKill + ammoCostPerKill + runeCostPerKill + recoilCostPerKill + ballCostPerKill;
-    const netGph = gph - supplyCostPerKill * kph;
+    const netGph = kph > 0 ? gph - supplyCostPerKill * kph : 0;
 
     // Effective rates fold in banking downtime (efficiency = killing ÷ trip)
     // and the loot-collected fraction (surplus food → pack fills early → some
@@ -1370,7 +1371,7 @@
     const effectiveKph        = trip ? trip.effectiveKph : kph;
     const effectiveXpPerHour  = combatXph * eff;
     const effectiveGpPerHour  = gph * lf * eff;
-    const effectiveNetGpPerHour = (gph * lf - supplyCostPerKill * kph) * eff;
+    const effectiveNetGpPerHour = kph > 0 ? (gph * lf - supplyCostPerKill * kph) * eff : 0;
 
     // Finalise the per-skill XP breakdown: add Prayer (burying bones), then
     // expand to EFFECTIVE xp/hr (× kills/hr × banking efficiency) so the rows
@@ -1394,7 +1395,7 @@
     const skillXpPerHour = {};
     let totalXpPerHour = 0;
     for (const k of Object.keys(skillXpPerKill)){
-      const v = skillXpPerKill[k] * kph * eff;
+      const v = kph > 0 ? skillXpPerKill[k] * kph * eff : 0;
       skillXpPerHour[k] = v;
       totalXpPerHour += v;
     }

@@ -818,6 +818,36 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
   const ARMOUR_SLOTS = (EQ?.SLOT_DEFS || []);
 
   // Recompute acc/dmg/speed from the FULL loadout (weapon + ammo + armour).
+  // When weapon === 'custom', preserve the custom weapon's bonus delta across
+  // armour changes (adding only the delta between prevGear and nextGear).
+  const customArmourTotals = (g, ammoKey) => {
+    if (!EQ) return null;
+    return EQ.loadoutToInput({ ...(g||{}), weapon: 'none', ammo: ammoKey }, ct);
+  };
+  const applyArmourChange = (prevGear, nextGear, ammoKey) => {
+    if (!EQ) return;
+    if (input.weapon === 'custom'){
+      const prevA = customArmourTotals(prevGear, ammoKey);
+      const nextA = customArmourTotals(nextGear, ammoKey);
+      set('accBonus', (input.accBonus || 0) + (nextA.accBonus - prevA.accBonus));
+      if (ct === 'melee'){
+        const baseByType = input.accByType || { stab: input.accBonus, slash: input.accBonus, crush: input.accBonus };
+        set('accByType', {
+          stab:  (baseByType.stab  ?? 0) + ((nextA.accByType?.stab  || 0) - (prevA.accByType?.stab  || 0)),
+          slash: (baseByType.slash ?? 0) + ((nextA.accByType?.slash || 0) - (prevA.accByType?.slash || 0)),
+          crush: (baseByType.crush ?? 0) + ((nextA.accByType?.crush || 0) - (prevA.accByType?.crush || 0)),
+        });
+      }
+      if (ct !== 'magic') set('dmgBonus', (input.dmgBonus || 0) + (nextA.dmgBonus - prevA.dmgBonus));
+      return;
+    }
+    const loadout = { ...(nextGear||{}), weapon: input.weapon, ammo: ammoKey };
+    const r = EQ.loadoutToInput(loadout, ct);
+    set('accBonus', r.accBonus);
+    set('accByType', r.accByType || null);
+    if (ct !== 'magic') set('dmgBonus', r.dmgBonus);
+    if (r.attackSpeed) set('attackSpeed', r.attackSpeed);
+  };
   const recompute = (gear, weaponKey, ammoKey) => {
     if (!EQ){ return; }
     const loadout = { ...(gear||{}), weapon: weaponKey, ammo: ammoKey };
@@ -832,7 +862,7 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
   const setSlot = (slotKey, itemKey) => {
     const nextGear = { ...gear, [slotKey]: itemKey };
     set('gear', nextGear);
-    recompute(nextGear, input.weapon, input.ammo);
+    applyArmourChange(gear, nextGear, input.ammo);
     // Equipping the ring of wealth auto-enables its gem-table effect (and
     // removing it disables it) so the loot EV matches what's worn.
     if (slotKey === 'ring') set('ringOfWealth', itemKey === 'ring_of_wealth');
@@ -852,9 +882,26 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
   // anti-dragon shield gets dropped, so re-add it by hand if you need it.
   const bestInSlot = () => {
     if (!EQ || !E) return;
+    const isCustom = input.weapon === 'custom';
+    const baseA = isCustom ? customArmourTotals(gear, input.ammo) : null;
     const ttkOf = (g) => {
-      const r = EQ.loadoutToInput({ ...g, weapon: input.weapon, ammo: input.ammo }, ct);
       try {
+        if (isCustom && baseA){
+          const nextA = customArmourTotals(g, input.ammo);
+          const baseByType = input.accByType || { stab: input.accBonus, slash: input.accBonus, crush: input.accBonus };
+          return E.simulate({
+            ...input, gear: g,
+            accBonus: (input.accBonus || 0) + (nextA.accBonus - baseA.accBonus),
+            accByType: ct === 'melee' ? {
+              stab:  (baseByType.stab  ?? 0) + ((nextA.accByType?.stab  || 0) - (baseA.accByType?.stab  || 0)),
+              slash: (baseByType.slash ?? 0) + ((nextA.accByType?.slash || 0) - (baseA.accByType?.slash || 0)),
+              crush: (baseByType.crush ?? 0) + ((nextA.accByType?.crush || 0) - (baseA.accByType?.crush || 0)),
+            } : null,
+            dmgBonus: ct === 'magic' ? input.dmgBonus : (input.dmgBonus || 0) + (nextA.dmgBonus - baseA.dmgBonus),
+            attackSpeed: input.attackSpeed,
+          }).ttkSec;
+        }
+        const r = EQ.loadoutToInput({ ...g, weapon: input.weapon, ammo: input.ammo }, ct);
         return E.simulate({
           ...input, gear: g,
           accBonus: r.accBonus,
@@ -901,11 +948,20 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
     }
     set('gear', g);
     set('ringOfWealth', g.ring === 'ring_of_wealth');
-    recompute(g, input.weapon, input.ammo);
+    applyArmourChange(gear, g, input.ammo);
+  };
+
+  const switchToCustom = () => {
+    if (input.weapon === 'custom') return;
+    if (ct === 'melee' && E.WEAPONS[input.weapon] && E.weaponCategory){
+      set('customStanceCat', E.weaponCategory(input.weapon));
+    }
+    set('weapon', 'custom');
+    set('weaponName', 'Custom');
   };
 
   const onWeapon = (wk) => {
-    if (wk==='custom'){ set('weapon','custom'); return; }
+    if (wk==='custom'){ switchToCustom(); return; }
     const wp = E.WEAPONS[wk];
     set('weapon', wk); set('weaponName', wp.name);
     const ng = { ...gear }; recompute(ng, wk, input.ammo);
@@ -946,7 +1002,15 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
     <div ref={useNativeWheelRef} className="scroll" style={{flex:1, overflow:'auto', minHeight:0}}>
       <div className="h-strip">
         <span className="title">{ct} loadout</span>
-        <span className="meta">{input.weaponName || 'custom'} · +{input.accBonus}/+{ct==='magic'?input.dmgBonus+'%':input.dmgBonus} · {input.attackSpeed}t</span>
+        {(() => {
+          let accVal = input.accBonus, accSuffix = '';
+          if (ct === 'melee' && input.accByType){
+            const st = E.meleeStance ? E.meleeStance(input.weapon, input.style, input.customStanceCat) : null;
+            const t = st && st.type;
+            if (t && input.accByType[t] != null){ accVal = input.accByType[t]; accSuffix = ` ${t}`; }
+          }
+          return <span className="meta">{input.weaponName || 'custom'} · +{accVal}{accSuffix}/+{ct==='magic'?input.dmgBonus+'%':input.dmgBonus} · {input.attackSpeed}t</span>;
+        })()}
       </div>
 
       <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:0}}>
@@ -975,7 +1039,15 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
                 ...Object.entries(E.WEAPONS)
                   .filter(([k,v])=>v.type===ct && (ct!=='ranged' || (v.sub||'bow')===rangedMode)
                     && (k===input.weapon || !tierHidden(k, hiddenTiers)))
-                  .map(([k,v])=>({ key:k, label:v.name, hint:`+${v.accBonus}/+${v.dmgBonus} · ${v.speed}t` })),
+                  .map(([k,v])=>{
+                    let accLabel = `+${v.accBonus}`;
+                    if (ct==='melee' && v.acc){
+                      const pType = E.weaponStances ? (E.weaponStances(k)[0]?.type || 'slash') : 'slash';
+                      const pAcc = v.acc[pType] ?? v.accBonus;
+                      accLabel = `+${pAcc}${pType !== 'slash' ? ' ' + pType : ''}`;
+                    }
+                    return { key:k, label:v.name, hint:`${accLabel}/+${v.dmgBonus} · ${v.speed}t` };
+                  }),
                 { key:'custom', label:'Custom…' },
               ]} />
           </div>
@@ -1140,17 +1212,24 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
               {/* Offence */}
               <div style={{padding:'8px 10px', background:'var(--bg-1)', border:'1px solid var(--border-2)', borderRadius:3, fontFamily:'var(--mono)', fontSize:10, color:'var(--text-2)', display:'grid', gridTemplateColumns:'1fr auto 1fr auto', gap:'3px 12px'}}>
                 <span style={{gridColumn:'1/-1', color:'var(--text-3)', textTransform:'uppercase', letterSpacing:'.5px', marginBottom:2}}>Attack bonuses</span>
-                {ct==='melee' && <>
-                  <span>Stab</span><span style={{textAlign:'right', color:'var(--text-1)'}}>+{totals.stabAtt}</span>
-                  <span>Slash</span><span style={{textAlign:'right', color:'var(--teal)'}}>+{totals.slashAtt}</span>
-                  <span>Crush</span><span style={{textAlign:'right', color:'var(--text-1)'}}>+{totals.crushAtt}</span>
-                  <span>Strength</span><span style={{textAlign:'right', color:'var(--amber)'}}>+{totals.str}</span></>}
+                {ct==='melee' && (() => {
+                  const effAcc = input.weapon === 'custom'
+                    ? (input.accByType || { stab:input.accBonus, slash:input.accBonus, crush:input.accBonus })
+                    : { stab:totals.stabAtt, slash:totals.slashAtt, crush:totals.crushAtt };
+                  const effStr = input.weapon === 'custom' ? input.dmgBonus : totals.str;
+                  return <>
+                    <span>Stab</span><span style={{textAlign:'right', color:'var(--text-1)'}}>+{effAcc.stab ?? 0}</span>
+                    <span>Slash</span><span style={{textAlign:'right', color:'var(--teal)'}}>+{effAcc.slash ?? 0}</span>
+                    <span>Crush</span><span style={{textAlign:'right', color:'var(--text-1)'}}>+{effAcc.crush ?? 0}</span>
+                    <span>Strength</span><span style={{textAlign:'right', color:'var(--amber)'}}>+{effStr}</span>
+                  </>;
+                })()}
                 {ct==='ranged' && <>
-                  <span>Range att</span><span style={{textAlign:'right', color:'var(--teal)'}}>+{totals.rngAtt}</span>
-                  <span>Range str</span><span style={{textAlign:'right', color:'var(--amber)'}}>+{totals.rngStr}</span></>}
+                  <span>Range att</span><span style={{textAlign:'right', color:'var(--teal)'}}>+{input.weapon==='custom' ? input.accBonus : totals.rngAtt}</span>
+                  <span>Range str</span><span style={{textAlign:'right', color:'var(--amber)'}}>+{input.weapon==='custom' ? input.dmgBonus : totals.rngStr}</span></>}
                 {ct==='magic' && <>
-                  <span>Magic att</span><span style={{textAlign:'right', color:'var(--teal)'}}>+{totals.magAtt}</span>
-                  <span>Magic dmg</span><span style={{textAlign:'right', color:'var(--amber)'}}>+{totals.magDmg}%</span></>}
+                  <span>Magic att</span><span style={{textAlign:'right', color:'var(--teal)'}}>+{input.weapon==='custom' ? input.accBonus : totals.magAtt}</span>
+                  <span>Magic dmg</span><span style={{textAlign:'right', color:'var(--amber)'}}>+{input.dmgBonus}%</span></>}
               </div>
               {/* Defence + prayer overview */}
               <div style={{padding:'8px 10px', background:'var(--bg-1)', border:'1px solid var(--border-2)', borderRadius:3, fontFamily:'var(--mono)', fontSize:10, color:'var(--text-2)', display:'grid', gridTemplateColumns:'1fr auto 1fr auto', gap:'3px 12px'}}>
@@ -1174,7 +1253,7 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
                 const next = { ...cur, [k]: val };
                 set('accByType', next);
                 if (k === 'slash') set('accBonus', val);
-                set('weapon', 'custom');
+                switchToCustom();
               };
               return (<>
                 <div className="field"><label>Stab attack</label>
@@ -1187,7 +1266,7 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
                   <div className="input-row"><input className="input" type="number" value={cur.crush ?? 0} onChange={e=>setType('crush', +e.target.value)} /><span className="suffix">+</span></div>
                 </div>
                 <div className="field"><label>{labels.dmgB}</label>
-                  <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); set('weapon','custom');}} /><span className="suffix">+</span></div>
+                  <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); switchToCustom();}} /><span className="suffix">+</span></div>
                 </div>
                 {input.weapon === 'custom' && (
                   <div className="field" style={{gridColumn:'1/-1'}}><label>Custom stance table</label>
@@ -1210,14 +1289,14 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
               </>);
             })() : (<>
               <div className="field"><label>{labels.accB}</label>
-                <div className="input-row"><input className="input" type="number" value={input.accBonus} onChange={e=>{set('accBonus',+e.target.value); set('accByType',null); set('weapon','custom');}} /><span className="suffix">{labels.bSuffix}</span></div>
+                <div className="input-row"><input className="input" type="number" value={input.accBonus} onChange={e=>{set('accBonus',+e.target.value); set('accByType',null); switchToCustom();}} /><span className="suffix">{labels.bSuffix}</span></div>
               </div>
               <div className="field"><label>{labels.dmgB}</label>
-                <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); set('weapon','custom');}} /><span className="suffix">{ct==='magic'?'%':'+'}</span></div>
+                <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); switchToCustom();}} /><span className="suffix">{ct==='magic'?'%':'+'}</span></div>
               </div>
             </>)}
             <div className="field" style={{gridColumn:'1/-1'}}><label>Attack speed</label>
-              <div className="input-row"><input className="input" type="number" min={1} max={10} value={input.attackSpeed} onChange={e=>{set('attackSpeed',+e.target.value); set('weapon','custom');}} /><span className="suffix">ticks · {(input.attackSpeed*0.6).toFixed(1)}s</span></div>
+              <div className="input-row"><input className="input" type="number" min={1} max={10} value={input.attackSpeed} onChange={e=>{set('attackSpeed',+e.target.value); switchToCustom();}} /><span className="suffix">ticks · {(input.attackSpeed*0.6).toFixed(1)}s</span></div>
             </div>
           </div>
         </div>
@@ -1454,7 +1533,9 @@ function ComparePane({input, set}){
     if (ai !== bi) return ai - bi;
     // Monster name sorts alphabetically; first click is A→Z (dir -1).
     if (sort.key === 'name') return a.m.name.localeCompare(b.m.name) * -sort.dir;
-    return (a.r[sort.key] - b.r[sort.key]) * sort.dir;
+    const av = Number.isFinite(a.r[sort.key]) ? a.r[sort.key] : -Infinity;
+    const bv = Number.isFinite(b.r[sort.key]) ? b.r[sort.key] : -Infinity;
+    return (av - bv) * sort.dir;
   }), [filteredRows, sort, irrelevant]);
   const sortBy = k => setSort(s => s.key===k ? {key:k,dir:-s.dir} : {key:k,dir:-1});
   const TH = ({k,label,right=true}) => (
@@ -1464,8 +1545,8 @@ function ComparePane({input, set}){
   );
   // Scale bars against relevant monsters only — keeps comparison meaningful.
   const relevantRows = rows.filter(({m}) => !irrelevant.has(m.id));
-  const maxXph = Math.max(...relevantRows.map(x=>x.r.effectiveXpPerHour), 1);
-  const maxGph = Math.max(...relevantRows.map(x=>Math.max(0,x.r.effectiveNetGpPerHour)), 1);
+  const maxXph = Math.max(...relevantRows.map(x=>Number.isFinite(x.r.effectiveXpPerHour) ? x.r.effectiveXpPerHour : 0), 1);
+  const maxGph = Math.max(...relevantRows.map(x=>Number.isFinite(x.r.effectiveNetGpPerHour) ? Math.max(0, x.r.effectiveNetGpPerHour) : 0), 1);
   return (
     <div style={{flex:1, display:'flex', flexDirection:'column', overflow:'hidden', minHeight:0}}>
       <div className="h-strip">
@@ -3023,7 +3104,7 @@ function DuelPane({input, set}){
                     {fmtK(r.effectiveNetGpPerHour)}{isBestGp ? ' ★' : ''}</td>
                   <td className="right num" style={{color: isBestGpXp ? 'var(--green)' : (gpXp != null && gpXp < 0 ? 'var(--text-3)' : undefined), fontWeight: isBestGpXp ? 600 : 400}}>
                     {fmtGpXp(gpXp)}{isBestGpXp ? ' ★' : ''}</td>
-                  <td className="right num">{fmtK(r.supplyCostPerKill * r.effectiveKph)}</td>
+                  <td className="right num">{fmtK((r.effectiveKph > 0 && Number.isFinite(r.supplyCostPerKill)) ? r.supplyCostPerKill * r.effectiveKph : 0)}</td>
                   <td style={{whiteSpace:'nowrap', textAlign:'right'}}>
                     {!row.live && <>
                       <button type="button" title="Load into the live editor"
@@ -4226,9 +4307,25 @@ function CombatSpreadsheet(){
             set('accBonus', v);
             set('accByType', null);
           }
+          if (input.weapon !== 'custom'){
+            if (ct==='melee' && E.WEAPONS[input.weapon] && E.weaponCategory) set('customStanceCat', E.weaponCategory(input.weapon));
+            set('weapon', 'custom'); set('weaponName', 'Custom');
+          }
         }} />
-        <Compact label={ct==='magic'?'DMG%':'DMG+'} v={input.dmgBonus} onChange={v=>set('dmgBonus',v)} />
-        <Compact label="SPD"  v={input.attackSpeed} onChange={v=>set('attackSpeed',v)} />
+        <Compact label={ct==='magic'?'DMG%':'DMG+'} v={input.dmgBonus} onChange={v=>{
+          set('dmgBonus',v);
+          if (input.weapon !== 'custom'){
+            if (ct==='melee' && E.WEAPONS[input.weapon] && E.weaponCategory) set('customStanceCat', E.weaponCategory(input.weapon));
+            set('weapon', 'custom'); set('weaponName', 'Custom');
+          }
+        }} />
+        <Compact label="SPD"  v={input.attackSpeed} onChange={v=>{
+          set('attackSpeed',v);
+          if (input.weapon !== 'custom'){
+            if (ct==='melee' && E.WEAPONS[input.weapon] && E.weaponCategory) set('customStanceCat', E.weaponCategory(input.weapon));
+            set('weapon', 'custom'); set('weaponName', 'Custom');
+          }
+        }} />
         <Compact label="F/KL" v={input.foodPerKill} step={0.05} onChange={v=>set('foodPerKill',v)} />
         <CompactSel label="TARGET" v={input.monster.id} onChange={v=>set('monster', E.MONSTERS.find(m=>m.id===v))} opts={E.MONSTERS.map(m=>[m.id,m.name])} />
       </div>

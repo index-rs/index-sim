@@ -17,6 +17,7 @@ const P = {
   sapphire:460, emerald:680, ruby:1050, diamond:2200, dragonstone:16000,
   // bones
   bones:35, big_bones:280, dragon_bones:2400, babydragon_bones:0, ashes:5,
+  mm_small_ninja_monkey_bones:0, mm_normal_gorilla_monkey_bones:0,
   // rock crab junk drops (mostly near-worthless; rough static values)
   seaweed:5, edible_seaweed:2, oystershell:2, oysterempty:2, smalloysterpearls:120, opal_bolttips:30,
   spinach_roll:8, bronze_pickaxe:1, iron_pickaxe:140, steel_pickaxe:500, mithril_pickaxe:1300, adamant_pickaxe:3200, rune_pickaxe:25000, copper_ore:30, tin_ore:18, fishing_bait:3,
@@ -48,7 +49,7 @@ const P = {
   iron_dagger:18, black_dagger:320, rune_dagger:4400, adamant_spear:3100,
   iron_sword:20, steel_longsword:140, steel_scimitar:100, mithril_sword:620,
   black_sword:500, black_axe:600, rune_longsword:18000,
-  steel_axe:95, mithril_axe:680, steel_battleaxe:250, steel_2h_sword:320, rune_scimitar:15400,
+  steel_axe:95, iron_axe:22, rune_axe:17000, mithril_axe:680, steel_battleaxe:250, steel_2h_sword:320, rune_scimitar:15400,
   fire_battlestaff:9300, plainstaff:140, magic_staff:140, staff_of_earth:600,
   mithril_mace:760, steel_mace:80, iron_mace:20,
   // otherworldly being misc drops
@@ -205,7 +206,7 @@ const ALCH = {
   black_sq_shield:691, black_dagger:144,
   // iron
   iron_full_helm:92, iron_kiteshield:142, iron_battleaxe:109, iron_dagger:21,
-  iron_sword:54, iron_longsword:84, iron_scimitar:67, iron_med_helm:50,
+  iron_sword:54, iron_longsword:84, iron_scimitar:67, iron_med_helm:50, iron_axe:33,
   // misc equipment
   fire_battlestaff:9300, magic_staff:120, staff_of_earth:900,
   staff_of_water:900, staff_of_air:900, staff_of_fire:900,
@@ -1512,7 +1513,8 @@ const MONSTERS = [
   // in trip.js; see computeIncoming there.
   //
   // Still to revisit once traded / measured:
-  //   1. Dragon platelegs PRICE — a flagged 5m guess until real sales land.
+  //   1. Dragon platelegs PRICE — set to 1.5m in prices.json until refreshed
+  //      by the daily LC-bankvalue sync.
   //   2. Bank time — trip.js uses a 210s estimate for Brimhaven Dungeon.
 
   { id:'bronze_dragon', name:'Bronze dragon', level:131, hp:112, attack:112, strength:112, defLevel:112,

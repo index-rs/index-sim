@@ -176,7 +176,7 @@
     if (isProt) hc = 0;   // 2004 NPC protection prayers fully block that style
 
     const atkInterval = (m.attackSpeed || 4) * 0.6;
-    const attacks = (ctx.ttk || 0) / atkInterval;
+    const attacks = (isFinite(ctx.ttk) && ctx.ttk > 0) ? ctx.ttk / atkInterval : 0;
 
     const hasAnti = !!(input.gear && input.gear.shield === 'anti_dragon');
     const antifire = !!(input.trip && input.trip.antifire);
@@ -629,7 +629,12 @@
       ? Math.max(0, t.foodCount)
       : autoFoodCount;
 
-    const R = evalFood(foodCount);
+    const unkillable = !(ctx.kph > 0) || !isFinite(ctx.ttk);
+    const R = unkillable
+      ? { killsPerTrip: 0, bound: 'immune', freeAtStart: Math.max(0, lootCapacity - transientSlots - foodCount),
+          lootFraction: 0, lootSlotsAtEnd: 0, foodLeftAtEnd: foodCount,
+          efficiency: 0, effectiveKph: 0, tripMinutes: 0 }
+      : evalFood(foodCount);
     let { killsPerTrip, bound, freeAtStart, lootFraction,
           lootSlotsAtEnd, foodLeftAtEnd, efficiency, effectiveKph, tripMinutes } = R;
 
@@ -641,7 +646,7 @@
     // Prayer-bound cap: if the prayer doses you carry run out before food/loot
     // ends the trip, prayer is the binding constraint — recompute the (shorter)
     // trip's loot fraction and banking efficiency for the capped kill count.
-    if (prayerActive && isFinite(maxKillsPrayer) && maxKillsPrayer < killsPerTrip){
+    if (!unkillable && prayerActive && isFinite(maxKillsPrayer) && maxKillsPrayer < killsPerTrip){
       killsPerTrip = Math.max(1, maxKillsPrayer);
       bound = 'prayer';
       const dropped = nonStackPerKill * killsPerTrip;
@@ -661,7 +666,7 @@
     // Recoil-bound cap: if your rings' total charges (count × 40 dmg) run out
     // before food/loot/prayer end the trip, the rings are the binding constraint
     // — recompute the (shorter) trip's loot fraction and banking efficiency.
-    if (recoilOn && isFinite(maxKillsRecoil) && maxKillsRecoil < killsPerTrip){
+    if (!unkillable && recoilOn && isFinite(maxKillsRecoil) && maxKillsRecoil < killsPerTrip){
       killsPerTrip = Math.max(1, maxKillsRecoil);
       bound = 'recoil';
       const dropped = nonStackPerKill * killsPerTrip;
