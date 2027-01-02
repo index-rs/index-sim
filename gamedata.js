@@ -1912,7 +1912,7 @@ const SKIP_DEFAULTS = new Set([
 
 // Bury-by-default (bones — give prayer xp, never worth banking here)
 const BURY_DEFAULTS = new Set([
-  'big bones','jogre bones','ogre bones','bones','burnt bones','wolf bones','babydragon bones',
+  'big bones','jogre bones','ogre bones','bones','burnt bones','wolf bones','babydragon bones','monkey bones',
 ]);
 
 // Alch-by-default (normal elemental staves — low value but worth alching)
