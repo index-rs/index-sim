@@ -1,5 +1,5 @@
 # 2004scape Combat Simulator
-Revision 274
+Revision 289
 
 Work out what a [Lost City](https://lostcity.rs) (2004scape) combat setup is
 actually worth — DPS, xp/hr and gp/hr on any monster in the game, with banking

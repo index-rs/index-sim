@@ -26,7 +26,7 @@ const PARAMS = [
   // (`~player_defence_roll_specific(npc_param(damagetype))`). It is not the
   // monster's own defence. `rangeattack`/`rangebonus` are the ranged pair of
   // attackbonus/strengthbonus, used when the npc attacks with ~npc_rangeattack.
-  'damagetype', 'rangeattack', 'rangebonus'
+  'damagetype', 'rangeattack', 'rangebonus', 'undead'
 ];
 
 function parseFile(text, into) {

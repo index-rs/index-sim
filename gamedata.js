@@ -1,4 +1,4 @@
-// gamedata.js — Generated from LostCityRS/Content (sourced at ref 274)
+// gamedata.js — Generated from LostCityRS/Content (sourced at ref 289)
 // Drop tables: directly parsed from .rs2 scripts (weighted if-else chains over random(128))
 // Monster stats: 2004-era documented values
 // Item prices: placeholder market values — replace with scraper output
@@ -18,8 +18,8 @@ const P = {
   // bones
   bones:35, big_bones:280, dragon_bones:2400, babydragon_bones:0, ashes:5,
   // rock crab junk drops (mostly near-worthless; rough static values)
-  seaweed:5, oystershell:2, oysterempty:2, smalloysterpearls:120, opal_bolttips:30,
-  spinach_roll:8, bronze_pickaxe:1, iron_pickaxe:140, copper_ore:30, tin_ore:18, fishing_bait:3,
+  seaweed:5, edible_seaweed:2, oystershell:2, oysterempty:2, smalloysterpearls:120, opal_bolttips:30,
+  spinach_roll:8, bronze_pickaxe:1, iron_pickaxe:140, steel_pickaxe:500, mithril_pickaxe:1300, adamant_pickaxe:3200, rune_pickaxe:25000, copper_ore:30, tin_ore:18, fishing_bait:3,
   // runes
   airrune:8, waterrune:6, earthrune:5, firerune:6, mindrune:4, bodyrune:3,
   chaosrune:95, deathrune:195, bloodrune:320, naturerune:265, lawrune:280,
@@ -203,7 +203,7 @@ const ALCH = {
   steel_battleaxe:390, steel_longsword:300, steel_scimitar:240,
   steel_axe:120, steel_2h_sword:600, steel_sword:195,
   // troll-drop gear (approx, tier-consistent with the lists above)
-  steel_warhammer:384, black_warhammer:384, adamant_warhammer:2472, adamant_med_helm:1152,
+  steel_warhammer:384, black_warhammer:588, adamant_warhammer:2472, adamant_med_helm:1152,
   steel_platebody:1200, mithril_platebody:3120, adamant_axe:768, adamant_sq_shield:2304,
   rune_warhammer:24900,
   // black
@@ -223,6 +223,9 @@ const ALCH = {
   adamant_2h_sword:3840, adamant_battleaxe:2496,
   rune_mace:8640, rune_axe:7680, rune_battleaxe:24960,
   dragon_platelegs:162000, runite_bar:3000,
+  // rev 289 additions (pickaxes from possessed_pickaxe, rune_sword weapon)
+  iron_pickaxe:84, steel_pickaxe:300, mithril_pickaxe:780, adamant_pickaxe:1920, rune_pickaxe:19200,
+  rune_sword:12480,
 };
 
 // =====================================================================
@@ -916,7 +919,7 @@ const MONSTERS = [
   // TIER 3 — MID
   // =====================================================================
 
-  { id:'skeleton_unarmed', name:'Skeleton (unarmed)', level:21, hp:24, attack:17, strength:17, defLevel:17, defStab:5, defSlash:5, defCrush:-5, defRange:5, defMagic:0, attackSpeed:4, damageType:'crush',
+  { id:'skeleton_unarmed', name:'Skeleton (unarmed)', level:21, hp:24, attack:17, strength:17, defLevel:17, defStab:5, defSlash:5, defCrush:-5, defRange:5, defMagic:0, attackSpeed:4, damageType:'crush', undead:true,
     loot:[
       always('Bones',1,'bones'),
       d('Bronze arrow ×2',7,2,'bronze_arrow'), d('Bronze arrow ×5',4,5,'bronze_arrow'),
@@ -931,7 +934,7 @@ const MONSTERS = [
       gemDrop(1/128),
     ] },
 
-  { id:'skeleton_armed', name:'Skeleton (armed)', level:22, hp:29, attack:15, strength:18, defLevel:17, defStab:9, defSlash:11, defCrush:-2, defRange:4, defMagic:1, attBonus:15, strBonus:14, attackSpeed:4, damageType:'slash',
+  { id:'skeleton_armed', name:'Skeleton (armed)', level:22, hp:29, attack:15, strength:18, defLevel:17, defStab:9, defSlash:11, defCrush:-2, defRange:4, defMagic:1, attBonus:15, strBonus:14, attackSpeed:4, damageType:'slash', undead:true,
     loot:[
       always('Bones',1,'bones'),
       d('Iron med helm',6,1,'iron_med_helm'), d('Iron sword',4,1,'iron_sword'),
@@ -945,7 +948,7 @@ const MONSTERS = [
       d('Bronze bar',5,1,'bronze_bar'), gemDrop(2/128),
     ] },
 
-  { id:'zombie_unarmed', name:'Zombie (unarmed)', level:13, hp:22, attack:8, strength:9, defLevel:10, defStab:0, defSlash:0, defCrush:0, defRange:0, defMagic:0, attackSpeed:4, damageType:'crush',
+  { id:'zombie_unarmed', name:'Zombie (unarmed)', level:13, hp:22, attack:8, strength:9, defLevel:10, defStab:0, defSlash:0, defCrush:0, defRange:0, defMagic:0, attackSpeed:4, damageType:'crush', undead:true,
     loot:[
       always('Bones',1,'bones'),
       d('Bronze med helm',4,1,'bronze_med_helm'), d('Bronze longsword',1,1,'bronze_longsword'),
@@ -958,7 +961,7 @@ const MONSTERS = [
       d('Fishing bait ×5',37,5,'fishing_bait'), d('Copper ore',2,1,'copper_ore'),
     ] },
 
-  { id:'zombie_armed', name:'Zombie (armed)', level:24, hp:30, attack:19, strength:21, defLevel:16, defStab:9, defSlash:8, defCrush:12, defRange:11, defMagic:10, attBonus:5, strBonus:7, attackSpeed:5, damageType:'slash',
+  { id:'zombie_armed', name:'Zombie (armed)', level:24, hp:30, attack:19, strength:21, defLevel:16, defStab:9, defSlash:8, defCrush:12, defRange:11, defMagic:10, attBonus:5, strBonus:7, attackSpeed:5, damageType:'slash', undead:true,
     loot:[
       always('Bones',1,'bones'),
       d('Iron mace',3,1,'iron_mace'), d('Iron dagger',2,1,'iron_dagger'),
@@ -1152,7 +1155,7 @@ const MONSTERS = [
       gemDrop(w(4)),
     ] },
 
-  { id:'icegiant', name:'Ice Giant', level:49, hp:70, attack:40, strength:40, defLevel:40, defStab:0, defSlash:3, defCrush:2, defRange:0, defMagic:0, attBonus:29, strBonus:31, attackSpeed:5, damageType:'slash',
+  { id:'icegiant', name:'Ice Giant', level:53, hp:70, attack:40, strength:40, defLevel:40, defStab:0, defSlash:3, defCrush:2, defRange:0, defMagic:0, attBonus:29, strBonus:31, attackSpeed:5, damageType:'slash',
     loot:[
       always('Big bones',1,'big_bones'),
       d('Iron 2h sword',5,1,'iron_2h_sword'), d('Black kiteshield',4,1,'black_kiteshield'),
@@ -1377,7 +1380,7 @@ const MONSTERS = [
     loot:[
       d('Bronze pickaxe',6,1,'bronze_pickaxe'),
       d('Iron pickaxe',5,1,'iron_pickaxe'),
-      d('Seaweed',4,1,'seaweed'), d('Seaweed ×2',4,2,'seaweed'), d('Seaweed ×5',2,5,'seaweed'), d('Seaweed ×2b',2,2,'seaweed'),
+      d('Seaweed',4,1,'seaweed'), d('Seaweed ×2',4,2,'seaweed'), d('Seaweed ×5',2,5,'seaweed'), d('Edible seaweed ×2',2,2,'edible_seaweed'),
       d('Oyster shell ×2',12,2,'oystershell'), d('Oyster shell',9,1,'oystershell'),
       d('Empty oyster',3,1,'oysterempty'), d('Empty oyster ×3',1,3,'oysterempty'),
       d('Small oyster pearls',1,1,'smalloysterpearls'),
@@ -1487,11 +1490,13 @@ const MONSTERS = [
       ultrarareDrop(w(2)),
     ] },
 
+  // Baby red dragon — EXACT from karamja.npc @289 ([babyreddragon]).
+  { id:'baby_red_dragon', name:'Baby red dragon', level:65, hp:65, attack:55, strength:55, defLevel:55, defStab:30, defSlash:50, defCrush:50, defRange:30, defMagic:40, attackSpeed:4, damageType:'slash',
+    loot:[ always('Babydragon bones',1,'babydragon_bones') ] },
+
   // =====================================================================
-  // METAL DRAGONS — bronze / iron / steel. PRE-EMPTIVE: added from
-  // LostCityRS/Content@289, which is ahead of the rev the rest of this file
-  // tracks. Verified sources:
-  //   stats  : scripts/_unpack/289/all.npc  [bronze_dragon] [iron_dragon] [steel_dragon]
+  // METAL DRAGONS — bronze / iron / steel. Verified from LostCityRS/Content@289:
+  //   stats  : scripts/areas/area_karamja/configs/karamja.npc
   //   loot   : scripts/drop tables/scripts/{bronze,iron,steel}_dragon.rs2
   //   combat : scripts/areas/area_karamja/scripts/metal_dragon.rs2
   // All three share a def profile (stab 50 / slash 70 / crush 70 / range 90 /
@@ -1501,7 +1506,7 @@ const MONSTERS = [
   // and the NPC magic defence roll is (magic level + 9) × (magic def + 64).
   // That's magicLevel:100 below, and it costs them ~11× the magic defence a
   // level-1 dragon would have. Magic is still their soft side, just not free.
-  // attackrange=10, huntmode=cowardly, no respawnrate field (→ server default).
+  // attackrange=10, huntmode=ranged, respawnrate=60 (36s), damagetype=^slash_style.
   //
   // Their dragonfire is NOT the chromatic dragons' melee-range breath: out of
   // melee range they use ~metal_dragon_dragonfire_far, so a safespot stops the
@@ -1512,18 +1517,13 @@ const MONSTERS = [
   // and prot-magic does not apply. Modelled via dragonfireMax/dragonfireRate
   // in trip.js; see computeIncoming there.
   //
-  // THINGS TO RE-CHECK WHEN 289 ACTUALLY GOES LIVE — everything above is read
-  // straight out of the configs, but these three are not settled:
-  //   1. Steel dragon's dragon platelegs rate. Upstream says 1/512; modelled
-  //      here at 1/256 as a deliberate deviation (see the note at that drop).
-  //   2. Dragon platelegs PRICE — a flagged 5m guess, never traded. See
-  //      PLACEHOLDER_PRICES.
-  //   3. Kill rate / bank time — Content@289 places no metal dragon spawns in
-  //      any map file, so the bank preset in trip.js is an estimate.
+  // Still to revisit once traded / measured:
+  //   1. Dragon platelegs PRICE — a flagged 5m guess until real sales land.
+  //   2. Bank time — trip.js uses a 210s estimate for Brimhaven Dungeon.
 
   { id:'bronze_dragon', name:'Bronze dragon', level:131, hp:112, attack:112, strength:112, defLevel:112,
     dragonfire:true, dragonfireRanged:true, dragonfireMax:30, dragonfireRate:0.25, magicLevel:100,
-    defStab:50, defSlash:70, defCrush:70, defRange:90, defMagic:30, attackSpeed:4,
+    defStab:50, defSlash:70, defCrush:70, defRange:90, defMagic:30, attackSpeed:4, damageType:'slash',
     loot:[
       always('Dragon bones',1,'dragon_bones'), always('Bronze bar ×5',5,'bronze_bar'),
       // tertiary, rolled BEFORE the table and returning early (so it replaces
@@ -1534,7 +1534,7 @@ const MONSTERS = [
       d('Mithril battleaxe',3,1,'mithril_battleaxe'), d('Rune knife ×2',3,2,'rune_knife'),
       d('Mithril kiteshield',1,1,'mithril_kiteshield'), d('Adamant platebody',1,1,'adamant_platebody'),
       d('Adamant javelin ×30',20,30,'adamant_javelin'), d('Fire rune ×50',8,50,'firerune'),
-      d('Bolts ×6',6,6,'bolt'),   // random(12)+1 → 1..12, avg 6.5
+      d('Bolts ×6.5',6,6.5,'bolt'),   // random(12)+1 → 1..12, avg 6.5
       d('Law rune ×10',5,10,'lawrune'), d('Blood rune ×15',3,15,'bloodrune'),
       d('Law rune ×25',1,25,'lawrune'),
       coins(40,196), coins(10,330), coins(1,690),
@@ -1547,11 +1547,11 @@ const MONSTERS = [
 
   { id:'iron_dragon', name:'Iron dragon', level:189, hp:165, attack:165, strength:165, defLevel:165,
     dragonfire:true, dragonfireRanged:true, dragonfireMax:30, dragonfireRate:0.25, magicLevel:100,
-    defStab:50, defSlash:70, defCrush:70, defRange:90, defMagic:30, attackSpeed:4,
+    defStab:50, defSlash:70, defCrush:70, defRange:90, defMagic:30, attackSpeed:4, damageType:'slash',
     loot:[
       always('Dragon bones',1,'dragon_bones'), always('Iron bar ×5',5,'iron_bar'),
       d('Dragon platelegs',1,1,'dragon_platelegs',512),   // random(512) = 0
-      d('Rune dart(p) ×9',7,9,'rune_dart'), d('Adamant 2h sword',4,1,'adamant_2h_sword'),
+      dProxy('Rune dart(p) ×9',7,9,'rune_dart','rune_dart_p'), d('Adamant 2h sword',4,1,'adamant_2h_sword'),
       d('Adamant axe',3,1,'adamant_axe'), d('Adamant battleaxe',3,1,'adamant_battleaxe'),
       d('Rune knife ×5',3,5,'rune_knife'), d('Adamant sq shield',1,1,'adamant_sq_shield'),
       d('Rune med helm',1,1,'rune_med_helm'), d('Rune battleaxe',1,1,'rune_battleaxe'),
@@ -1568,22 +1568,13 @@ const MONSTERS = [
 
   { id:'steel_dragon', name:'Steel dragon', level:246, hp:210, attack:215, strength:215, defLevel:215,
     dragonfire:true, dragonfireRanged:true, dragonfireMax:30, dragonfireRate:0.25, magicLevel:100,
-    defStab:50, defSlash:70, defCrush:70, defRange:90, defMagic:30, attackSpeed:4,
+    defStab:50, defSlash:70, defCrush:70, defRange:90, defMagic:30, attackSpeed:4, damageType:'slash',
     loot:[
-      // death_drop (dragon_bones) AND an explicit second dragon_bones in
-      // steel_dragon.rs2 — steel dragons really do drop two sets.
-      always('Dragon bones ×2',2,'dragon_bones'), always('Steel bar ×5',5,'steel_bar'),
-      // *** DELIBERATE DEVIATION FROM Content@289 — RE-CHECK WHEN 289 GOES LIVE ***
-      // steel_dragon.rs2 @289 says random(512), the SAME rate it gives the iron
-      // dragon. That looks like a transcription slip, not a design choice: the
-      // tertiary doubles every tier (bronze 1/1024 → iron 1/512 → steel 1/256),
-      // bronze and iron both match the live game, and only steel breaks the
-      // pattern. Modelled at 1/256 on the assumption it gets fixed before
-      // release. If 289 ships with 512 after all, change this back — at 5m a
-      // pair this row is a big slice of the steel dragon's gp/kill, so the
-      // difference is not cosmetic.
-      d('Dragon platelegs',1,1,'dragon_platelegs',256),   // upstream: random(512)
-      d('Rune dart(p) ×12',7,12,'rune_dart'), d('Rune mace',4,1,'rune_mace'),
+      // steel_dragon.rs2 @289: single death_drop (dragon_bones) + 5 steel bars.
+      always('Dragon bones',1,'dragon_bones'), always('Steel bar ×5',5,'steel_bar'),
+      // Tertiary (early return, replaces normal drop): random(256) = 0 @289.
+      d('Dragon platelegs',1,1,'dragon_platelegs',256),
+      dProxy('Rune dart(p) ×12',7,12,'rune_dart','rune_dart_p'), d('Rune mace',4,1,'rune_mace'),
       d('Adamant kiteshield',2,1,'adamant_kiteshield'), d('Rune knife ×7',3,7,'rune_knife'),
       d('Rune axe',2,1,'rune_axe'), d('Rune full helm',1,1,'rune_full_helm'),
       d('Blood rune ×20',19,20,'bloodrune'), d('Rune javelin ×7',20,7,'rune_javelin'),
@@ -1593,8 +1584,50 @@ const MONSTERS = [
       d('Super attack(3)',13,1,'3dose2attack'), d('Runite bar',3,1,'runite_bar'),
       d('Super defence(2)',3,1,'2dose2defense'),
       d('Curry',1,1,'curry'), d('Curry ×2',1,2,'curry'),
-      // no gem / ultra-rare roll on this table; 112..127 (16/128) = nothing
+      ultrarareDrop(w(4)),
+      gemDrop(w(4)),
+      // 120..127 (8/128) = nothing
     ] },
+
+  // Possessed Pickaxe — EXACT from hauntedmine.npc + possessed_pickaxe.rs2 @289.
+  // death_drop=iron_pickaxe, plus a random(500) roll for iron→rune pickaxe.
+  { id:'possessed_pickaxe', name:'Possessed Pickaxe', level:50, hp:50, attack:40, strength:55, defLevel:40,
+    defStab:15, defSlash:10, defCrush:5, defRange:10, defMagic:5, attackSpeed:4, damageType:'stab',
+    loot:[
+      always('Iron pickaxe',1,'iron_pickaxe'),
+      d('Iron pickaxe (roll)',475,1,'iron_pickaxe',500),
+      d('Steel pickaxe',10,1,'steel_pickaxe',500),
+      d('Mithril pickaxe',10,1,'mithril_pickaxe',500),
+      d('Adamant pickaxe',4,1,'adamant_pickaxe',500),
+      d('Rune pickaxe',1,1,'rune_pickaxe',500),
+    ] },
+
+  // Skeletal miner — EXACT from hauntedmine.npc + skeletal_miner.rs2 @289.
+  // Note: hauntedmine.npc omits both death_drop and param=undead in Content@289.
+  { id:'skeletal_miner', name:'Skeletal miner', level:42, hp:39, attack:35, strength:38, defLevel:37,
+    attBonus:15, strBonus:14, defStab:9, defSlash:11, defCrush:-2, defRange:4, defMagic:1, attackSpeed:4, damageType:'stab',
+    loot:[
+      d('Iron med helm',6,1,'iron_med_helm'), d('Iron sword',4,1,'iron_sword'),
+      d('Iron axe',2,1,'iron_axe'), d('Iron scimitar',1,1,'iron_scimitar'),
+      d('Air rune ×15',3,15,'airrune'), d('Water rune ×9',3,9,'waterrune'),
+      d('Chaos rune ×5',3,5,'chaosrune'), d('Law rune ×2',2,2,'lawrune'),
+      d('Iron arrow ×12',2,12,'iron_arrow'), d('Cosmic rune ×2',1,2,'cosmicrune'),
+      herbDrop(w(20)),
+      coins(25,5), coins(24,10), coins(8,25), coins(4,45), coins(3,65), coins(2,1),
+      d('Bronze bar',5,1,'bronze_bar'),
+      gemDrop(w(2)),
+    ] },
+
+  // Monkey Guard (149) — quest_mm.npc @289 ([mm_monkey_guard]). Bone-only drop.
+  { id:'monkey_guard_149', name:'Monkey Guard (149)', level:149, hp:130, attack:130, strength:130, defLevel:130, magicLevel:130,
+    attBonus:50, defStab:0, defSlash:0, defCrush:0, defRange:0, defMagic:0, attackSpeed:4, damageType:'slash',
+    loot:[ always('Monkey bones',1,'mm_small_ninja_monkey_bones') ] },
+
+  // Monkey Guard (167) — quest_mm.npc @289 ([mm_religious_guard]). Temple altar
+  // melee training target. Note: aa_monkey_guard.rs2 heals at low HP (not modelled).
+  { id:'monkey_guard_167', name:'Monkey Guard (167)', level:167, hp:130, attack:130, strength:130, defLevel:200, magicLevel:130,
+    attBonus:50, defStab:0, defSlash:0, defCrush:0, defRange:0, defMagic:0, attackSpeed:4, damageType:'crush',
+    loot:[ always('Monkey bones',1,'mm_normal_gorilla_monkey_bones') ] },
 
   // Ghoul — area_mortmyre/configs/mortmyre.npc [ghoul] @274: lvl 42, hp 50,
   // att 30 / str 40 / def 30, crush_style, NO def bonuses, NO att/str bonuses.
@@ -1736,8 +1769,8 @@ const MONSTER_RESPAWN = {
   chaos_druid:           30,  //  50t  all.npc chaos_druid
   druid:                 30,  //  50t  taverly.npc druid
   otherworldly_being:    24,  //  40t  all.npc otherworldly_being
-  skeleton_unarmed:      84,  // 140t  all.npc skeleton_unagressive (hp24, by HP)
-  skeleton_armed:        42,  //  70t  all.npc skeleton_unarmed (hp29, by HP)
+  skeleton_unarmed:      42,  //  70t  all.npc skeleton_unagressive @289
+  skeleton_armed:        84,  // 140t  all.npc skeleton_armed @289
   zombie_unarmed:        42,  //  70t  all.npc zombie_unarmed
   zombie_armed:          42,  //  70t  all.npc zombie_armed
   chaos_druid_warrior:   60,  // 100t  yanille.npc chaos_druid_warrior
@@ -1758,22 +1791,32 @@ const MONSTER_RESPAWN = {
   firegiant:             36,  //  60t  all.npc firegiant
   black_demon:           36,  //  60t  all.npc black_demon
   baby_blue_dragon:      36,  //  60t  all.npc babybluedragon
+  baby_red_dragon:       36,  //  60t  karamja.npc babyreddragon @289
+  bronze_dragon:         36,  //  60t  karamja.npc bronze_dragon @289
+  iron_dragon:           36,  //  60t  karamja.npc iron_dragon @289
+  steel_dragon:          36,  //  60t  karamja.npc steel_dragon @289
+  monkey_guard_167:      60,  // 100t  quest_mm.npc mm_religious_guard @289
   green_dragon:          36,  //  60t  all.npc green_dragon
   blue_dragon:           36,  //  60t  all.npc blue_dragon
   red_dragon:            36,  //  60t  all.npc red_dragon
   black_dragon:          36,  //  60t  all.npc black_dragon
   magicaxe:              36,  //  60t  all.npc magicaxe
+  dagannoth:             36,  //  60t  quest_horror.npc horror_dagganoth_jr @289
+  dagannoth_92:          36,  //  60t  quest_horror.npc horror_dagganoth_medium @289
+  deadly_red_spider:     36,  //  60t  all.npc deadly_red_spider @289
+  jungle_spider:         36,  //  60t  all.npc jungle_spider @289
+  poison_spider:         36,  //  60t  all.npc poisonspider @289
+  ghoul:                 21,  //  35t  mortmyre.npc ghoul @289
+  elf_warrior_90:        36,  //  60t  quest_regicide.npc regicide_darkelf @289
+  elf_warrior_108:       36,  //  60t  quest_regicide.npc regicide_darkelf2 @289
   // ---- NO EXPLICIT VALUE in Server@main → RESPAWN_DEFAULT, respawnVerified=false ----
   //  highwayman, hobgoblin_unarmed, hobgoblin_armed, bandit, mountain_troll:
   //     present in configs (all.npc / bandit_camp.npc) but the respawnrate field
   //     is OMITTED → they inherit the server default in-game.
-  //  bronze_dragon, iron_dragon, steel_dragon:
-  //     present in _unpack/289/all.npc but with NO respawnrate field → they
-  //     inherit the server default in-game.
-  //  troll_general, dagannoth, dagannoth_92, rock_crab, ghoul,
-  //  elf_warrior_90, elf_warrior_108:
-  //     their quest/area configs (quest_troll, quest_horror, rock crab spawn,
-  //     elf areas) don't exist as readable text in Server@main — left at default,
+  //  monkey_guard_149, possessed_pickaxe, skeletal_miner:
+  //     present in Content@289 configs with NO respawnrate field → inherit server default.
+  //  troll_general, rock_crab:
+  //     their quest/area configs omit respawnrate in Content@289 — left at default,
   //     NOT guessed. Set the exact value per-spot in the Cannon tab if you know it.
 };
 for (const m of MONSTERS) {
@@ -1871,7 +1914,7 @@ const SKIP_DEFAULTS = new Set([
   'bolt','bolts','bronze bolts','iron bolts','steel bolts',
   // fishing-themed junk (dagannoth table) — not worth banking
   'lobster pot','raw herring','raw sardine','harpoon','raw tuna','raw lobster',
-  'oyster pearls','oyster pearl','opal bolt tips','seaweed',
+  'oyster pearls','oyster pearl','opal bolt tips','seaweed','edible seaweed',
 ]);
 
 // Bury-by-default (bones — give prayer xp, never worth banking here)

@@ -33,6 +33,8 @@ function qtyOf(s) {
   s = s.trim();
   const rr = /^~random_range\((\d+)\s*,\s*(\d+)\)$/.exec(s);
   if (rr) return (Number(rr[1]) + Number(rr[2])) / 2;
+  const rc = /^calc\(random\((\d+)\)\s*\+\s*(\d+)\)$/.exec(s);
+  if (rc) return (Number(rc[1]) - 1) / 2 + Number(rc[2]);
   if (/^\d+$/.test(s)) return Number(s);
   return null;
 }
@@ -54,7 +56,7 @@ function parseBody(lines) {
 
     // random(n) rolls 0..n-1; randominc(n) is inclusive, so n+1 outcomes.
     // jogre confirms it: randominc(128) alongside ~trail_mediumcluedrop(129).
-    const tot = /\$random\s*=\s*(random|randominc)\((\d+)\)/.exec(line);
+    const tot = /\$(?:random|dropint)\s*=\s*(random|randominc)\((\d+)\)/.exec(line);
     if (tot) {
       total = Number(tot[2]) + (tot[1] === 'randominc' ? 1 : 0);
       prev = 0; cur = null; continue;
@@ -64,13 +66,16 @@ function parseBody(lines) {
     //   if ($random < 90 & %itgronigen >= ^itgronigen_complete)
     // which gates the drop behind quest state. It still consumes its slice of
     // the roll, so the weight counts, but the row is not unconditional loot.
-    const cond = /^\}?\s*(?:else\s+)?if\s*\(\s*\$random\s*<\s*(\d+)\s*(&[^)]*)?\)/.exec(line);
+    const cond = /^\}?\s*(?:else\s+)?if\s*\(\s*\$(?:random|dropint)\s*<\s*(\d+)\s*(&[^)]*)?\)/.exec(line);
     // Do NOT continue here: some tables are written brace-less with the
     // obj_add on the same line, e.g. "if ($random < 4) obj_add(...);".
     if (cond) {
       const n = Number(cond[1]);
       cur = { w: n - prev, conditional: Boolean(cond[2]) };
       prev = n;
+    } else if (/^\}?\s*else\s*\{/.test(line) && total != null && prev > 0 && gate == null) {
+      cur = { w: total - prev, conditional: false };
+      prev = total;
     }
 
     // A members gate wraps the obj_add on the following line(s).
@@ -85,11 +90,20 @@ function parseBody(lines) {
       continue;
     }
 
-    // Quantity may be ~random_range(a,b) — its comma must not split the args.
-    const oa = /obj_add\(\s*npc_coord\s*,\s*((?:[^,()]|\([^)]*\))+?)\s*,\s*((?:[^,()]|\([^)]*\))+?)\s*,\s*\^lootdrop_duration/.exec(line);
+    // Early-return tertiary roll like `if (random(256) = 0) { obj_add(...); return(); }`
+    const tert = /^if\s*\(\s*random\((\d+)\)\s*=\s*0\s*\)/.exec(line);
+    if (tert) { cur = { w: 1, outOf: Number(tert[1]), tertiary: true }; continue; }
+
+    // Quantity may be ~random_range(a,b) or calc(random(a) + b) (nested parens).
+    const oa = /obj_add\(\s*npc_coord\s*,\s*((?:[^,()]|\([^)]*\))+?)\s*,\s*((?:[^,()]|\((?:[^()]|\([^)]*\))*\))+?)\s*,\s*\^lootdrop_duration/.exec(line);
     if (oa) {
       const item = oa[1].trim();
       if (/npc_param\(death_drop\)/.test(item)) { push('__death_drop__', 1, 'always'); continue; }
+      if (cur && cur.tertiary) {
+        rows.push({ item, qty: qtyOf(oa[2]), weight: 1, outOf: cur.outOf, members: false, note: 'tertiary' });
+        cur = null;
+        continue;
+      }
       push(item, qtyOf(oa[2]), cur ? cur.w : 'always');
       continue;
     }

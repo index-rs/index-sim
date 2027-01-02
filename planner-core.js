@@ -15,7 +15,7 @@
 //   'dps' effDps              — raw killing power
 //
 // Provenance: equip requirements are the standard 2004-era levels (Content
-// @274 obj configs gate by `levelrequire`; the binary obj.pack isn't readable
+// @289 obj configs gate by `levelrequire`; the binary obj.pack isn't readable
 // as text so the ladder values below are the documented 2004 requirements).
 
 (function(){
@@ -42,6 +42,7 @@
     // — melee weapons (Attack) —
     iron_scimitar:r(1), steel_scimitar:r(5), black_scimitar:r(10),
     mithril_scimitar:r(20), adamant_scimitar:r(30), rune_scimitar:r(40),
+    rune_sword:r(40),
     dragon_longsword:r(60), dragon_mace:r(60), dragon_dagger:r(60),
     dragon_dagger_p:r(60), dragon_halberd:r(60),
     // hypothetical (behind the future-weapons toggle)
@@ -72,6 +73,7 @@
     // — legs (d'hide chaps need Ranged only; metal needs Defence) —
     iron_platelegs:r(0,1), steel_platelegs:r(0,5), black_platelegs:r(0,10),
     mithril_platelegs:r(0,20), adamant_platelegs:r(0,30), rune_platelegs:r(0,40),
+    dragon_platelegs:r(0,60),
     leather_chaps:r(0,0,1), studded_chaps:r(0,0,20),
     green_dhide_legs:r(0,0,40), blue_dhide_legs:r(0,0,50),
     red_dhide_legs:r(0,0,60), black_dhide_legs:r(0,0,70),
@@ -136,14 +138,14 @@
   const CANDIDATES = {
     melee: {
       weapon: ['iron_scimitar','steel_scimitar','black_scimitar','mithril_scimitar',
-        'adamant_scimitar','rune_scimitar','dragon_mace','dragon_dagger','dragon_longsword'],
+        'adamant_scimitar','rune_scimitar','rune_sword','dragon_mace','dragon_dagger','dragon_longsword'],
       weaponHypo: ['dragon_scimitar','abyssal_whip'],
       helm: ['none','iron_full_helm','steel_full_helm','black_full_helm','mithril_full_helm',
         'adamant_full_helm','rune_full_helm','berserker_helm','dragon_med_helm'],
       body: ['none','iron_platebody','steel_platebody','black_platebody','mithril_platebody',
         'adamant_platebody','rune_platebody','dragon_chainbody'],
       legs: ['none','iron_platelegs','steel_platelegs','black_platelegs','mithril_platelegs',
-        'adamant_platelegs','rune_platelegs'],
+        'adamant_platelegs','rune_platelegs','dragon_platelegs'],
       shield: ['none','iron_kite','steel_kite','black_kite','mithril_kite','adamant_kite','rune_kite','dragon_sq'],
     },
     ranged: {

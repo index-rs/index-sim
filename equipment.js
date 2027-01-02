@@ -1,6 +1,6 @@
 // equipment.js — gear registry + bonus summing for the Equipment manager.
 // Armour (helm/body/legs/shield) VERIFIED from
-//   scripts/skill_combat/configs/melee/*.obj @ LostCityRS/Content (ref 274)
+//   scripts/skill_combat/configs/melee/*.obj @ LostCityRS/Content (ref 289)
 //   alch = floor(cost × 0.6). Defence params are exact.
 // Weapons/ammo are reused from window.SimEngine (WEAPONS / ARROWS).
 // Accessories (amulet/cape/gloves/ring/boots) are NOT in the obj configs
@@ -71,6 +71,7 @@
   const LEGS = {
     none:             { name:'None' },
     // — Melee —
+    dragon_platelegs: { name:'Dragon platelegs',  magAtt:-21, rngAtt:-7, stabDef:68, slashDef:66, crushDef:63, rngDef:65, magDef:-4, alch:A(270000) },
     rune_platelegs:   { name:'Rune platelegs',    slashDef:49, stabDef:51, crushDef:47, rngDef:49, magDef:-4, magAtt:-21, rngAtt:-7, alch:A(64000) },
     adamant_platelegs: { name:'Adamant platelegs', magAtt:-21, rngAtt:-7, stabDef:33, slashDef:31, crushDef:29, rngDef:31, magDef:-4, alch:A(6400) },
     mithril_platelegs: { name:'Mithril platelegs', magAtt:-21, rngAtt:-7, stabDef:24, slashDef:22, crushDef:20, rngDef:22, magDef:-4, alch:A(2600) },
@@ -115,6 +116,10 @@
     none:             { name:'None' },
     amu_glory:        { name:'Amulet of glory',    stabAtt:10, slashAtt:10, crushAtt:10, magAtt:10, rngAtt:10, str:6, stabDef:3, slashDef:3, crushDef:3, magDef:3, rngDef:3, prayer:3, alch:A(17625) },
     amu_power:        { name:'Amulet of power',    stabAtt:6, slashAtt:6, crushAtt:6, magAtt:6, rngAtt:6, stabDef:6, slashDef:6, crushDef:6, magDef:6, rngDef:6, str:6, prayer:1, alch:A(3525) },
+    // Salve amulet — crystalshard_necklace @289 (hauntedmine.obj). Untradeable.
+    // Examine says "+15%", but LostCity's pvm_hit_roll.rs2 / pvm_combat_damage.rs2
+    // apply scale(7, 6) (+16.67%) to melee attack roll and max hit vs undead.
+    salve_amulet:     { name:'Salve amulet',       crushDef:3, magDef:3, rngDef:3, prayer:3, undeadBonus:true, note:'×7/6 melee att & max vs undead', alch:0 },
     amu_strength:     { name:'Amulet of strength', str:10, alch:A(2025) },
     // Unholy symbol — +8 prayer, no combat stats. Best prayer bonus for overhead
     // praying (holy symbol is identical and omitted to avoid a duplicate row).

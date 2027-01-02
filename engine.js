@@ -71,7 +71,7 @@
   };
 
   // ====================================================================
-  // WEAPONS — VERIFIED from scripts/skill_combat/configs/*.obj (rev 274).
+  // WEAPONS — VERIFIED from scripts/skill_combat/configs/*.obj (rev 289).
   // accBonus = slash (melee) / range (bow) attack bonus.
   // dmgBonus = strengthbonus (melee). Bows get strength from AMMO, so
   //   their dmgBonus is 0 — arrow rangebonus is added at sim time.
@@ -93,6 +93,7 @@
     // Dragon dagger(p) — identical combat stats plus weapon poison (severity 20).
     dragon_dagger_p:  { name:'Dragon dagger(p)',  type:'melee', wclass:'dagger',   accBonus:25, acc:{stab:40,slash:25,crush:-4}, dmgBonus:40, speed:4, alch:14400, stab:true, poisonSeverity:20 },
     rune_scimitar:    { name:'Rune scimitar',     type:'melee', wclass:'scimitar', accBonus:45, acc:{stab:7,slash:45,crush:-2}, dmgBonus:44, speed:4, alch:15360 },
+    rune_sword:       { name:'Rune sword',        type:'melee', wclass:'sword',    accBonus:26, acc:{stab:38,slash:26,crush:-2}, dmgBonus:39, speed:4, alch:12480, stab:true },
     adamant_scimitar: { name:'Adamant scimitar',  type:'melee', wclass:'scimitar', accBonus:29, acc:{stab:6,slash:29,crush:-2}, dmgBonus:28, speed:4, alch:1536 },
     mithril_scimitar: { name:'Mithril scimitar',  type:'melee', wclass:'scimitar', accBonus:21, acc:{stab:5,slash:21,crush:-2}, dmgBonus:20, speed:4, alch:624 },
     black_scimitar:   { name:'Black scimitar',    type:'melee', wclass:'scimitar', accBonus:19, acc:{stab:4,slash:19,crush:-2}, dmgBonus:14, speed:4, alch:460 },
@@ -249,8 +250,8 @@
   };
   // Map a weapon's wclass → its stance-table category.
   const WCLASS_CATEGORY = {
-    scimitar:'slash', longsword:'slash', sword:'slash',
-    dagger:'stab',
+    scimitar:'slash', longsword:'slash',
+    sword:'stab', dagger:'stab',
     halberd:'polearm', spear:'spear',
     '2h_sword':'2h_sword', '2h':'2h_sword',
     battleaxe:'axe', axe:'axe',
@@ -258,19 +259,20 @@
     warhammer:'blunt', hammer:'blunt',
     claws:'claws', staff:'staff', pickaxe:'pickaxe', scythe:'scythe',
   };
-  function weaponCategory(weaponKey){
+  function weaponCategory(weaponKey, customCat){
     const cls = WEAPONS[weaponKey]?.wclass;
-    return WCLASS_CATEGORY[cls] || 'slash';
+    if (cls) return WCLASS_CATEGORY[cls] || 'slash';
+    return (customCat && STANCE_TABLES[customCat]) ? customCat : 'slash';
   }
   // Ordered stance list for the equipped weapon (drives the UI buttons).
-  function weaponStances(weaponKey){
-    return STANCE_TABLES[weaponCategory(weaponKey)] || STANCE_TABLES.slash;
+  function weaponStances(weaponKey, customCat){
+    return STANCE_TABLES[weaponCategory(weaponKey, customCat)] || STANCE_TABLES.slash;
   }
   // Resolve the chosen stance (by id) for a melee weapon → {id,style,type,name}.
   // Falls back to the weapon's first stance if the id isn't valid for it (e.g.
   // a saved 'accurate' on a halberd that has no accurate style).
-  function meleeStance(weaponKey, stanceId){
-    const list = weaponStances(weaponKey);
+  function meleeStance(weaponKey, stanceId, customCat){
+    const list = weaponStances(weaponKey, customCat);
     return list.find(s => s.id === stanceId) || list[0];
   }
   const DEF_FIELD = { stab:'defStab', slash:'defSlash', crush:'defCrush' };
@@ -583,7 +585,7 @@
     // base style; for ranged/magic input.style is the base style directly.
     let style, meleeStanceEntry = null;
     if (input.combatType === 'melee'){
-      meleeStanceEntry = meleeStance(input.weapon, input.style);
+      meleeStanceEntry = meleeStance(input.weapon, input.style, input.customStanceCat);
       style = STYLES.melee[meleeStanceEntry.style] || STYLES.melee.aggressive;
     } else {
       style = styleSet[input.style] || Object.values(styleSet)[0];
@@ -618,6 +620,8 @@
     // decay minute ({effAcc, effDmg, mh}); avgHit/hitChance are averaged across
     // them below. offSamples[0] is always the freshly-potted PEAK.
     let offSamples = null;
+    let spellBlocked = null;
+    const hasSalve = input.combatType === 'melee' && !!(input.gear && input.gear.amulet === 'salve_amulet' && m.undead);
     const meanOf = (arr, k) => arr.reduce((s, o) => s + o[k], 0) / arr.length;
     if (input.combatType === 'melee'){
       const attBase   = input.attack;
@@ -642,7 +646,9 @@
       offSamples = lvlSamples.map(([attL, strL]) => {
         const ea = Math.floor(attL * prayer.att) + style.accBonus + 8;
         const ed = Math.floor(strL * prayer.str) + style.dmgBonus + 8;
-        return { effAcc: ea, effDmg: ed, mh: maxHitMelee(ed, input.dmgBonus) };
+        const rawMh = maxHitMelee(ed, input.dmgBonus);
+        // Salve amulet (pvm_combat_damage.rs2 @289): scale(7, 6, $maxhit) vs undead.
+        return { effAcc: ea, effDmg: ed, mh: hasSalve ? Math.floor((rawMh * 7) / 6) : rawMh };
       });
       void effAttBase; void effStrBase;
       effAcc = meanOf(offSamples, 'effAcc');
@@ -681,6 +687,7 @@
       // affect bolt-tier only, not strike/blast/wave).
       const spellId = input.spell || '';
       const spellObj = SPELLS[spellId];
+      if (spellObj?.undeadOnly && !m.undead) spellBlocked = 'undead';
       const isBolt = /bolt/i.test(spellId);
       const hasChaosGauntlets = boostKeys.includes('chaos_gauntlets');
       const chaosBonus = (hasChaosGauntlets && isBolt) ? 3 : 0;
@@ -689,7 +696,7 @@
       // the three god spells.
       let effSpellBase = input.spellBase || 0;
       if (spellObj?.god && input.charge !== false) effSpellBase = 30;
-      const mhConst = maxHitMagic(effSpellBase, input.dmgBonus) + chaosBonus;
+      const mhConst = spellBlocked ? 0 : (maxHitMagic(effSpellBase, input.dmgBonus) + chaosBonus);
       const magSamples = decayLevelSamples([{ base: magBase, peakL: peakMagL }], input.repotThreshold ?? null, sus);
       offSamples = magSamples.map(([magL]) => ({ effAcc: magL + 8 + 1, effDmg: magBase, mh: mhConst }));
       effAcc = meanOf(offSamples, 'effAcc');
@@ -697,7 +704,9 @@
       mh = mhConst;
     }
 
-    const attRoll = roll(effAcc, accBonusEff);
+    // Salve amulet (pvm_hit_roll.rs2 @289): scale(7, 6, $attack_roll) vs undead.
+    const rawAttRoll = roll(effAcc, accBonusEff);
+    const attRoll = hasSalve ? Math.floor((rawAttRoll * 7) / 6) : rawAttRoll;
     // NPC magic defence uses the monster's MAGIC level, NOT its Defence level —
     // verified OSRS/rev274 mechanic: "NPC magic defence roll is calculated with
     // its magic level and magic defence bonus; the NPC's defence level doesn't
@@ -736,12 +745,16 @@
     // whitelist, so adding it does not move the golden baseline.
     let hc, avgHit;
     const hitRolls = [];
-    if (offSamples && offSamples.length > 1){
+    if (spellBlocked){
+      hc = 0; avgHit = 0;
+      hitRolls.push({ hitChance: 0, maxHit: 0 });
+    } else if (offSamples && offSamples.length > 1){
       // Fluid: average expected damage over the decay samples, each using its own
       // integer max hit + accuracy roll (NOT a single mean level).
       let sumHc = 0, sumAvg = 0;
       for (const o of offSamples){
-        const ar = roll(o.effAcc, accBonusEff);
+        const rawAr = roll(o.effAcc, accBonusEff);
+        const ar = hasSalve ? Math.floor((rawAr * 7) / 6) : rawAr;
         const h = hitChance(ar, monDefRoll);
         sumHc += h; sumAvg += (o.mh / 2) * h;
         hitRolls.push({ hitChance: h, maxHit: o.mh });
@@ -804,7 +817,8 @@
         dmgBonusSpec = (input.dmgBonus || 0) - (mainW.dmgBonus || 0) + (specW.dmgBonus || 0);
         specAmmoBonus = ammoBonus;
       }
-      const attRollSpec  = roll(effAcc, accBonusSpec) * sd.accMult;
+      const rawSpecRoll  = roll(effAcc, accBonusSpec);
+      const attRollSpec  = (hasSalve ? Math.floor((rawSpecRoll * 7) / 6) : rawSpecRoll) * sd.accMult;
       const defBonusSpec = m[sd.defField] ?? 0;
       const defRollSpec  = (monDefLvl + 9) * (defBonusSpec + 64);
       const hcSpec       = hitChance(attRollSpec, defRollSpec);
@@ -815,7 +829,8 @@
         // +ranged levels (MSB/MLB add 10) into the max-hit only (not accuracy).
         mhSpec = maxHitRanged(effDmg + sd.rngLvlBonus, dmgBonusSpec + specAmmoBonus);
       } else {
-        mhSpec = Math.floor(maxHitMelee(effDmg, dmgBonusSpec) * sd.dmgMult);
+        const baseSpecMh = maxHitMelee(effDmg, dmgBonusSpec);
+        mhSpec = Math.floor((hasSalve ? Math.floor((baseSpecMh * 7) / 6) : baseSpecMh) * sd.dmgMult);
       }
       const expPerSpec    = sd.hits * hcSpecEff * (mhSpec / 2);   // expected spec damage
       const specsPerHour  = SA_REGEN_PER_HOUR / sd.cost;
@@ -1397,7 +1412,7 @@
     return {
       combatType: input.combatType,
       effAcc, effDmg, maxHit: mh, peakMaxHit: offSamples ? offSamples[0].mh : mh,
-      attRoll, defRoll: monDefRoll, hitChance: hc, avgHit, hitRolls,
+      attRoll, defRoll: monDefRoll, hitChance: hc, avgHit, hitRolls, spellBlocked, salveActive: hasSalve,
       attackSpeedSec: speedSec, attackTicks: ticks,
       dps, effDps, specInfo, ttkSec: ttkEff, cycleSec: cycle, overheadSec: overhead, killsPerHour: kph,
       // Weapon poison (null when no poisoned weapon): per-hit damage + interval +
@@ -1546,6 +1561,9 @@
     water_wave:   { name:'Water Wave',   base:18, lvl:65, baseXp:37.5, label:'Water Wave (max 18)',  runes:{bloodrune:1, waterrune:7, airrune:5} },
     earth_wave:   { name:'Earth Wave',   base:19, lvl:70, baseXp:40.0, label:'Earth Wave (max 19)',  runes:{bloodrune:1, earthrune:7, airrune:5} },
     fire_wave:    { name:'Fire Wave',    base:20, lvl:75, baseXp:42.5, label:'Fire Wave (max 20)',   runes:{bloodrune:1, firerune:7, airrune:5} },
+    // Crumble Undead — magic_combat_spells.dbrow @289 (buffed from 12 → 15 max,
+    // 24.5 base xp in build 276). Only affects undead NPCs (param=undead,^true).
+    crumble_undead: { name:'Crumble Undead', base:15, lvl:39, baseXp:24.5, undeadOnly:true, label:'Crumble Undead (max 15)', runes:{chaosrune:1, airrune:2, earthrune:2} },
     // God spells — EXACT from magic_combat_spells.dbrow @274 (lvl 60, maxhit
     // 20, 35 xp). Each needs its god staff; the Charge spell raises max to 30.
     saradomin_strike:  { name:'Saradomin Strike',  base:20, lvl:60, baseXp:35.0, god:true, staff:'Staff of Saradomin', label:'Saradomin Strike (max 20)', runes:{firerune:2, bloodrune:2, airrune:4} },

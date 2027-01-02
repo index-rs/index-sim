@@ -348,7 +348,7 @@ function makeDefaults(combatType = 'melee', monsterId){
   };
   if (combatType === 'melee'){
     return {...base, style:'aggressive', prayers:['none'], boosts:['none'],
-      accBonus:69, accByType:{stab:58,slash:69,crush:-2}, dmgBonus:71, attackSpeed:5, weapon:'dragon_longsword', weaponName:'Dragon longsword'};
+      accBonus:69, accByType:{stab:58,slash:69,crush:-2}, dmgBonus:71, attackSpeed:5, weapon:'dragon_longsword', weaponName:'Dragon longsword', customStanceCat:'slash'};
   }
   if (combatType === 'ranged'){
     return {...base, style:'rapid', prayers:['none'], boosts:['none'],
@@ -608,7 +608,7 @@ function PlayerSidebar({input, set, setMonster, result}){
     // fall back to the weapon's first stance. For ranged/magic use the fixed
     // style set for the combat type.
     if (ct === 'melee'){
-      const ids = E.weaponStances(input.weapon).map(s => s.id);
+      const ids = E.weaponStances(input.weapon, input.customStanceCat).map(s => s.id);
       if (!ids.includes(input.style)) set('style', ids[0]);
     } else if (!styles[input.style]){
       set('style', Object.keys(styles)[0]);
@@ -619,7 +619,7 @@ function PlayerSidebar({input, set, setMonster, result}){
     const validBoosts = (input.boosts||[]).filter(k => potions[k]);
     if (validBoosts.length !== (input.boosts||[]).length) set('boosts', validBoosts.length?validBoosts:['none']);
   // eslint-disable-next-line
-  }, [ct, input.weapon]);
+  }, [ct, input.weapon, input.customStanceCat]);
 
   return (
     <aside ref={useNativeWheelRef} style={{borderRight:'1px solid var(--border-1)', background:'var(--bg-1)', overflow:'auto', overscrollBehavior:'contain'}} className="scroll">
@@ -657,7 +657,7 @@ function PlayerSidebar({input, set, setMonster, result}){
       <div style={{padding:'10px 12px'}}>
         {ct==='melee' ? (
           <div style={{display:'grid', gap:4}}>
-            {E.weaponStances(input.weapon).map(st => {
+            {E.weaponStances(input.weapon, input.customStanceCat).map(st => {
               const base = styles[st.style];
               const on = input.style===st.id;
               return (
@@ -753,7 +753,7 @@ function EquipmentOverview({input}){
           // (stab/slash/crush), not always slash — matches what the sim rolls.
           let accVal = input.accBonus, accSuffix = '';
           if (ct === 'melee' && input.accByType){
-            const st = E.meleeStance ? E.meleeStance(input.weapon, input.style) : null;
+            const st = E.meleeStance ? E.meleeStance(input.weapon, input.style, input.customStanceCat) : null;
             const t = st && st.type;
             if (t && input.accByType[t] != null){ accVal = input.accByType[t]; accSuffix = ` ${t}`; }
           }
@@ -1090,6 +1090,11 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
                   </label>
                 </div>
               )}
+              {E.SPELLS[input.spell]?.undeadOnly && input.monster && !input.monster.undead && (
+                <div style={{marginTop:6, fontFamily:'var(--mono)', fontSize:10, color:'var(--red)', lineHeight:1.5}}>
+                  Crumble Undead only affects undead monsters (skeletons, zombies, ghosts, shades) — deals 0 damage to {input.monster.name}.
+                </div>
+              )}
             </div>
           )}
 
@@ -1163,12 +1168,54 @@ function EquipmentPane({type, input, set, hiddenTiers = {}}){
           <div className="hr" />
           <div className="label-cap">Bonus override</div>
           <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
-            <div className="field"><label>{labels.accB}</label>
-              <div className="input-row"><input className="input" type="number" value={input.accBonus} onChange={e=>{set('accBonus',+e.target.value); set('accByType',null); set('weapon','custom');}} /><span className="suffix">{labels.bSuffix}</span></div>
-            </div>
-            <div className="field"><label>{labels.dmgB}</label>
-              <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); set('weapon','custom');}} /><span className="suffix">{ct==='magic'?'%':'+'}</span></div>
-            </div>
+            {ct==='melee' ? (() => {
+              const cur = input.accByType || { stab:input.accBonus, slash:input.accBonus, crush:input.accBonus };
+              const setType = (k, val) => {
+                const next = { ...cur, [k]: val };
+                set('accByType', next);
+                if (k === 'slash') set('accBonus', val);
+                set('weapon', 'custom');
+              };
+              return (<>
+                <div className="field"><label>Stab attack</label>
+                  <div className="input-row"><input className="input" type="number" value={cur.stab ?? 0} onChange={e=>setType('stab', +e.target.value)} /><span className="suffix">+</span></div>
+                </div>
+                <div className="field"><label>Slash attack</label>
+                  <div className="input-row"><input className="input" type="number" value={cur.slash ?? 0} onChange={e=>setType('slash', +e.target.value)} /><span className="suffix">+</span></div>
+                </div>
+                <div className="field"><label>Crush attack</label>
+                  <div className="input-row"><input className="input" type="number" value={cur.crush ?? 0} onChange={e=>setType('crush', +e.target.value)} /><span className="suffix">+</span></div>
+                </div>
+                <div className="field"><label>{labels.dmgB}</label>
+                  <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); set('weapon','custom');}} /><span className="suffix">+</span></div>
+                </div>
+                {input.weapon === 'custom' && (
+                  <div className="field" style={{gridColumn:'1/-1'}}><label>Custom stance table</label>
+                    <select className="select" value={input.customStanceCat || 'slash'} onChange={e=>set('customStanceCat', e.target.value)}>
+                      <option value="slash">Slash (scimitar / longsword)</option>
+                      <option value="stab">Stab (sword / dagger)</option>
+                      <option value="2h_sword">2h sword</option>
+                      <option value="axe">Axe / battleaxe</option>
+                      <option value="spiked">Spiked (mace)</option>
+                      <option value="blunt">Blunt (warhammer)</option>
+                      <option value="spear">Spear</option>
+                      <option value="polearm">Polearm (halberd)</option>
+                      <option value="pickaxe">Pickaxe</option>
+                      <option value="scythe">Scythe</option>
+                      <option value="claws">Claws</option>
+                      <option value="staff">Staff</option>
+                    </select>
+                  </div>
+                )}
+              </>);
+            })() : (<>
+              <div className="field"><label>{labels.accB}</label>
+                <div className="input-row"><input className="input" type="number" value={input.accBonus} onChange={e=>{set('accBonus',+e.target.value); set('accByType',null); set('weapon','custom');}} /><span className="suffix">{labels.bSuffix}</span></div>
+              </div>
+              <div className="field"><label>{labels.dmgB}</label>
+                <div className="input-row"><input className="input" type="number" value={input.dmgBonus} onChange={e=>{set('dmgBonus',+e.target.value); set('weapon','custom');}} /><span className="suffix">{ct==='magic'?'%':'+'}</span></div>
+              </div>
+            </>)}
             <div className="field" style={{gridColumn:'1/-1'}}><label>Attack speed</label>
               <div className="input-row"><input className="input" type="number" min={1} max={10} value={input.attackSpeed} onChange={e=>{set('attackSpeed',+e.target.value); set('weapon','custom');}} /><span className="suffix">ticks · {(input.attackSpeed*0.6).toFixed(1)}s</span></div>
             </div>
@@ -3765,7 +3812,7 @@ function saveInput(input){
 const SETUP_FIELDS = [
   'combatType','style','prayers','boosts','weapon','weaponName','ammo',
   'ammoRangeBonus','spell','spellBase','charge','gear','accBonus','accByType','dmgBonus',
-  'attackSpeed','sustained','repotThreshold','ringOfWealth','specWeapon','specAmmo','trip',
+  'attackSpeed','customStanceCat','sustained','repotThreshold','ringOfWealth','specWeapon','specAmmo','trip',
 ];
 const pickSetup = (s) => Object.fromEntries(SETUP_FIELDS.map(f => [f, s[f]]));
 
@@ -3934,7 +3981,7 @@ function CombatWorkbench(){
         // type's saved loadout (or sensible defaults the first time).
         const stash = {
           style:s.style, prayers:s.prayers, boosts:s.boosts,
-          accBonus:s.accBonus, accByType:s.accByType, dmgBonus:s.dmgBonus, attackSpeed:s.attackSpeed,
+          accBonus:s.accBonus, accByType:s.accByType, dmgBonus:s.dmgBonus, attackSpeed:s.attackSpeed, customStanceCat:s.customStanceCat,
           weapon:s.weapon, weaponName:s.weaponName, ammo:s.ammo,
           ammoRangeBonus:s.ammoRangeBonus, spell:s.spell, spellBase:s.spellBase, charge:s.charge,
           gear:s.gear, sustained:s.sustained, repotThreshold:s.repotThreshold,
@@ -4161,12 +4208,25 @@ function CombatSpreadsheet(){
         <Compact label="DEF" v={input.defence} onChange={v=>set('defence',v)} />
         <CompactSel label="STANCE" v={input.style} onChange={v=>set('style',v)} opts={
           ct==='melee'
-            ? E.weaponStances(input.weapon).map(s=>[s.id, `${s.name} · ${(styles[s.style]?.label||s.style)} · ${s.type}`])
+            ? E.weaponStances(input.weapon, input.customStanceCat).map(s=>[s.id, `${s.name} · ${(styles[s.style]?.label||s.style)} · ${s.type}`])
             : Object.entries(styles).map(([k,v])=>[k,v.label])
         } />
         <CompactSel label="PRAY"   v={(input.prayers||['none'])[0]} onChange={v=>set('prayers',[v])} opts={Object.entries(prayers).map(([k,v])=>[k,v.label.split(' (')[0]])} />
         <CompactSel label="POT"    v={(input.boosts||['none'])[0]} onChange={v=>set('boosts',[v])} opts={Object.entries(potions).map(([k,v])=>[k,v.label])} />
-        <Compact label={ct==='magic'?'M+%':'ACC+'} v={input.accBonus} onChange={v=>{set('accBonus',v); set('accByType',null);}} />
+        <Compact label={ct==='magic'?'M+%':'ACC+'} v={
+          ct==='melee' && input.accByType
+            ? (input.accByType[(E.meleeStance(input.weapon, input.style, input.customStanceCat)?.type)] ?? input.accBonus)
+            : input.accBonus
+        } onChange={v=>{
+          if (ct==='melee' && input.accByType){
+            const t = E.meleeStance(input.weapon, input.style, input.customStanceCat)?.type || 'slash';
+            set('accByType', { ...input.accByType, [t]: v });
+            if (t === 'slash') set('accBonus', v);
+          } else {
+            set('accBonus', v);
+            set('accByType', null);
+          }
+        }} />
         <Compact label={ct==='magic'?'DMG%':'DMG+'} v={input.dmgBonus} onChange={v=>set('dmgBonus',v)} />
         <Compact label="SPD"  v={input.attackSpeed} onChange={v=>set('attackSpeed',v)} />
         <Compact label="F/KL" v={input.foodPerKill} step={0.05} onChange={v=>set('foodPerKill',v)} />

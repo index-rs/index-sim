@@ -119,7 +119,9 @@ function srcRows(table) {
                    typeof r.weight === 'number')
     .map((r) => ({
       item: SOURCE_NORMALIZE[r.item] || r.item,
-      qty: r.qty, weight: r.weight, members: r.members,
+      qty: r.qty,
+      weight: r.outOf ? Math.round((r.weight / r.outOf) * table.total * 1000) / 1000 : r.weight,
+      members: r.members,
       conditional: r.conditional
     }));
   return mergeByItemQty(rows, (r) => r.item);

@@ -34,6 +34,10 @@ const NPC_ID = {
   earth_warrior: 'earthwarrior',
   poison_spider: 'poisonspider',
   baby_blue_dragon: 'babybluedragon',
+  baby_red_dragon: 'babyreddragon',
+  skeleton_unarmed: 'skeleton_unagressive',
+  monkey_guard_149: 'mm_monkey_guard',
+  monkey_guard_167: 'mm_religious_guard',
   bear: 'darkbear',
   mossgiant: 'mossgiant',
   icegiant: 'icegiant',
@@ -205,6 +209,16 @@ function audit(paths, only) {
     if ((m.attackSpeed ?? 0) !== srcRate) {
       rows.push({ field: 'attackSpeed', sim: m.attackSpeed ?? 0, src: srcRate,
                   note: hit.npc.attackrate == null ? '(source has no attackrate; default 4)' : '' });
+    }
+    if (hit.npc.respawnrate != null) {
+      const srcRespawn = hit.npc.respawnrate * 0.6;
+      if (Math.abs((m.respawn ?? 0) - srcRespawn) > 0.01) {
+        rows.push({ field: 'respawn', sim: m.respawn ?? 0, src: srcRespawn });
+      }
+    }
+    const srcUndead = hit.npc.undead === '^true' || hit.npc.undead === 'true';
+    if (Boolean(m.undead) !== srcUndead) {
+      rows.push({ field: 'undead', sim: Boolean(m.undead), src: srcUndead });
     }
     if (rows.length) report.diffs.push({ monster: m.id, npc: hit.npc.id, rows });
     else report.clean.push(m.id);
