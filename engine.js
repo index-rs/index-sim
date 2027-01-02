@@ -1124,7 +1124,7 @@
     let alchCastsPerKill = 0;
     const lootBreakdown = [];
     for (const drop of lootTable){
-      const isBone = bonePrayerXp(drop.name) > 0;
+      const isBone = bonePrayerXp(drop.name, drop.key) > 0;
       const isHerb = drop.tag === 'herb';
       // Live price/alch: prefer the up-to-date ITEM_PRICES/ALCH_VALUES by key
       // (so a market sync flows through without rebuilding loot tables).
@@ -1204,10 +1204,10 @@
       if (effPref === 'alch') alchCastsPerKill += drop.chance * drop.qtyAvg;
       // Prayer XP from burying — only when pref is 'bury' and drop is a bone.
       if (effPref === 'bury' && isBone){
-        prayerXpPerKill += drop.chance * drop.qtyAvg * bonePrayerXp(drop.name);
+        prayerXpPerKill += drop.chance * drop.qtyAvg * bonePrayerXp(drop.name, drop.key);
       }
       lootBreakdown.push({ ...drop, price:livePrice, saleValue, evGp:ev, pref:effPref, isBone, isHerb, slotFrac,
-        prayerXp: isBone ? bonePrayerXp(drop.name) : 0,
+        prayerXp: isBone ? bonePrayerXp(drop.name, drop.key) : 0,
         alchValue: dropAlch, bulkDead });
     }
     // Fold alch-cast time into the kill cycle: each cast is 5 ticks (3s), so
@@ -1487,7 +1487,19 @@
     'monkey bones':  5.0,
     'wolf bones':    4.5,
   };
-  function bonePrayerXp(name){
+  // Variant bones that share a display name ("Monkey bones", "Bones") are keyed
+  // by Content slug (quest_mm.obj @289, param=bone_exp / 10).
+  const PRAYER_XP_BY_KEY = {
+    mm_bearded_gorilla_monkey_bones: 20.0,
+    mm_medium_ninja_monkey_bones:    18.0,
+    mm_normal_gorilla_monkey_bones:  18.0,
+    mm_small_ninja_monkey_bones:     16.0,
+    mm_small_zombie_monkey_bones:     5.0,
+    mm_large_zombie_monkey_bones:     5.0,
+    mm_skeleton_bones:                3.0,
+  };
+  function bonePrayerXp(name, itemKey){
+    if (itemKey && PRAYER_XP_BY_KEY[itemKey] != null) return PRAYER_XP_BY_KEY[itemKey];
     if (!name) return 0;
     // Strip a "×N" quantity suffix before the lookup — a stacked bone drop
     // ("Dragon bones ×2" off a steel dragon) is still a bone, and without this
@@ -1527,7 +1539,7 @@
     for (const d of loot){
       if (Array.isArray(d)) { for (const e of d) tableChance += (e.chance || 0); continue; }
       const c = d.chance || 0;
-      if (c >= 1){ if (bonePrayerXp(d.name) === 0) guaranteedPickups += 1; }
+      if (c >= 1){ if (bonePrayerXp(d.name, d.key) === 0) guaranteedPickups += 1; }
       else tableChance += c;
     }
     // 2s base + up to 1s for guaranteed pickups + up to 1s for a busy table.
